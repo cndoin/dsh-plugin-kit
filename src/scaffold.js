@@ -8,7 +8,8 @@
 
 import { mkdir, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
+import { TEMPLATES } from './templates/index.js'
 
 export const PLUGIN_KINDS = {
   host: {
@@ -171,17 +172,32 @@ function clientSource(name, id) {
  * Scaffold a bundle into `targetDir`.
  *
  * @param {string} targetDir Destination directory; created when absent.
- * @param {{ name?: string, kind?: keyof PLUGIN_KINDS, description?: string, force?: boolean }} options
+ * @param {{ name?: string, kind?: keyof PLUGIN_KINDS, template?: string, description?: string, force?: boolean }} options
  */
 export async function scaffold(targetDir, options = {}) {
   const dir = resolve(targetDir)
-  const kind = options.kind ?? 'host'
+  let kind = options.kind ?? 'host'
+  const description = options.description ?? `A DeepSeek Harness plugin created by dsh-plugin-kit.`
+  let overlay = {}
+
+  if (options.template) {
+    const template = TEMPLATES[options.template]
+    if (!template) {
+      throw new Error(
+        `unknown template "${options.template}"; expected one of ${Object.keys(TEMPLATES).join(', ')}`,
+      )
+    }
+    if (!options.kind) kind = template.kind
+    const name = validateName(options.name ?? toKebab(basename(dir)))
+    const id = name.startsWith('@') ? name.split('/')[1] : name
+    overlay = template.files({ name, id })
+  }
+
   if (!PLUGIN_KINDS[kind]) {
     throw new Error(`unknown plugin kind "${kind}"; expected one of ${Object.keys(PLUGIN_KINDS).join(', ')}`)
   }
   const name = validateName(options.name ?? toKebab(basename(dir)))
   const id = name.startsWith('@') ? name.split('/')[1] : name
-  const description = options.description ?? `A DeepSeek Harness plugin created by dsh-plugin-kit.`
 
   if (existsSync(dir) && !options.force) {
     throw new Error(`"${dir}" already exists; pass --force to write into it`)
@@ -210,11 +226,17 @@ export async function scaffold(targetDir, options = {}) {
 
   if (PLUGIN_KINDS[kind].needsClient) files['client.js'] = clientSource(name, id)
 
+  // A template only states what it replaces, so the base stays authoritative.
+  for (const [relative, content] of Object.entries(overlay)) {
+    files[relative] = content.replaceAll('__ID__', id)
+  }
+
   const written = []
   for (const [relative, content] of Object.entries(files)) {
     const file = join(dir, relative)
+    await mkdir(dirname(file), { recursive: true })
     await writeFile(file, content, 'utf8')
     written.push(relative)
   }
-  return { dir, name, kind, written }
+  return { dir, name, kind, template: options.template ?? null, written }
 }

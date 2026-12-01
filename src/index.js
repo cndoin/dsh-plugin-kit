@@ -2,3 +2,4 @@
 export { parseYaml, YamlError } from './yaml.js'
 export { checkBundle, findBundles, SEVERITY } from './doctor.js'
 export { scaffold, PLUGIN_KINDS } from './scaffold.js'
+export { TEMPLATES, templateNames } from './templates/index.js'
