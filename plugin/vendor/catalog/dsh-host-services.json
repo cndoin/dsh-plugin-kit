@@ -1,0 +1,1270 @@
+{
+  "capturedFrom": "cordis_inspect_query host/Service.listService",
+  "capturedAt": "2026-12-01",
+  "platform": "host",
+  "dshVersion": "0.2.1-rc.5",
+  "count": 109,
+  "services": [
+    {
+      "key": "actionCards",
+      "description": "Card tool, kind registry, Session projection, user actions and status notices.",
+      "methods": [
+        "register<Details>",
+        "record",
+        "view",
+        "act"
+      ]
+    },
+    {
+      "key": "agentDefaultModel",
+      "description": "Owns the default model selection independently of any Host or transport.",
+      "methods": [
+        "currentSelection",
+        "async saveSelection"
+      ]
+    },
+    {
+      "key": "agentLoop",
+      "description": "Concrete agent factory and driver service.",
+      "methods": [
+        "config: Config",
+        "async create",
+        "async createAgent",
+        "async resume"
+      ]
+    },
+    {
+      "key": "agentPresets",
+      "description": "Registry of YAML-declared presets and the revisions live Agents retain.",
+      "methods": [
+        "presetForSession",
+        "async register",
+        "inspectCompositions",
+        "async list",
+        "",
+        "async resolve",
+        "async mount",
+        "composeFrom",
+        "composedPreset",
+        "serviceFor<K extends string & keyof Context>",
+        "async recompose",
+        "async acquireScope",
+        "compositionInventory"
+      ]
+    },
+    {
+      "key": "agents",
+      "description": "Agent service (`ctx.agents`): tracks live agents and carries the initiating Agent through one process-local asynchronous driver chain.",
+      "methods": [
+        "turnBoundaryOf",
+        "currentInitiator",
+        "requireInitiator",
+        "withInitiator<T>",
+        "withoutInitiator<T>",
+        "setFactory",
+        "async create",
+        "async resume",
+        "register",
+        "enter",
+        "async announce",
+        "get",
+        "list"
+      ]
+    },
+    {
+      "key": "agentTeams",
+      "description": "Agent Teams service backed by the exact live Lead Session log.",
+      "methods": [
+        "isEnabled",
+        "setEnabled",
+        "async createTask",
+        "getTask",
+        "listTasks",
+        "async updateTask"
+      ]
+    },
+    {
+      "key": "approval",
+      "description": "Approval service that applies session policy before answerers and logs every ask/outcome pair to the requesting session.",
+      "methods": [
+        "setPolicy",
+        "async request",
+        "overrideOf"
+      ]
+    },
+    {
+      "key": "attachments",
+      "description": "Immutable binary attachment service.",
+      "methods": [
+        "imageLimits: ImageAttachmentLimits",
+        "validateImage",
+        "async saveImages",
+        "async admitPromptContent",
+        "admitEncodedFile",
+        "isAttachmentError",
+        "saveImage",
+        "readImage",
+        "imageHostPath",
+        "saveFile",
+        "saveFileStream",
+        "async *readFileStream",
+        "fileHostPath",
+        "readImageRequest"
+      ]
+    },
+    {
+      "key": "authorization",
+      "description": "`ctx.authorization`: a registry of credential-obtaining flows, one attempt at a time per key.",
+      "methods": [
+        "registerFlow",
+        "list",
+        "describe",
+        "cancel",
+        "async begin"
+      ]
+    },
+    {
+      "key": "browserUse",
+      "description": "Owns one optional provider registration in the shared browser-use service.",
+      "methods": [
+        "register"
+      ]
+    },
+    {
+      "key": "claudeCodeMods",
+      "description": "The bridge service: loaded mods, their hooks, and the harness listeners that raise their events.",
+      "methods": [
+        "",
+        "pressBand",
+        "async add"
+      ]
+    },
+    {
+      "key": "clientModules",
+      "description": "The web plugin table service: incremental `dsh.client` scan + wire composition + bundle and package-asset route + index injection rows.",
+      "methods": [
+        "graph",
+        "clientPath",
+        "async fetchBundle",
+        "artifactBaseline",
+        "rebuilt",
+        "onRebuilt",
+        "onGraphChanged"
+      ]
+    },
+    {
+      "key": "commands",
+      "description": "Human-command registry.",
+      "methods": [
+        "register",
+        "registerFileReceiptResolver",
+        "list",
+        "find",
+        "execute"
+      ]
+    },
+    {
+      "key": "compaction",
+      "description": "Abstract compaction service.",
+      "methods": [
+        "compactIfNeeded",
+        "compactNow",
+        "compactRegion"
+      ]
+    },
+    {
+      "key": "computerUse",
+      "description": "Owns one optional provider registration in the shared computer-use service.",
+      "methods": [
+        "register"
+      ]
+    },
+    {
+      "key": "configEditor",
+      "description": "Persist complete raw configs and apply them through the normal Loader path.",
+      "methods": [
+        "entries",
+        "configuration",
+        "async edit"
+      ]
+    },
+    {
+      "key": "connection",
+      "description": "Host `ctx.connection` members consumed by transport-independent adapters.",
+      "methods": [
+        "rpc: HostConnectionRpc",
+        "fetch: HostConnectionFetch",
+        "browserPeer: PeerScope",
+        "allowsRemoteAuthorities: boolean",
+        "createSharedFetchHandler",
+        "requestRejection",
+        "admit",
+        "createPeer",
+        "admitConnection",
+        "authorizeIndex",
+        "authenticatedUrl"
+      ]
+    },
+    {
+      "key": "cotTranslation",
+      "description": "Optional reasoning translation delegates Session-bound storage to the translator.",
+      "methods": [
+        "limits",
+        "translate"
+      ]
+    },
+    {
+      "key": "credentials",
+      "description": "Abstract credential service over two key spaces that answer two questions.",
+      "methods": [
+        "resolve",
+        "describe",
+        "set",
+        "unset",
+        "readRecord",
+        "describeRecord",
+        "listRecords",
+        "modifyRecord",
+        "deleteRecord"
+      ]
+    },
+    {
+      "key": "credentialsController",
+      "description": "Host service backing the generated `ctx.remote.credentials` namespace.",
+      "methods": [
+        "describe",
+        "set",
+        "unset"
+      ]
+    },
+    {
+      "key": "cuaAccess",
+      "description": "Browser controls for provider-owned native permission and application decisions.",
+      "methods": [
+        "ptcConfiguration",
+        "enablePersistentPtc",
+        "applications",
+        "systemStatus",
+        "applicationIcons",
+        "requestPermission",
+        "openSettings",
+        "revoke",
+        "retryApproval"
+      ]
+    },
+    {
+      "key": "deepseekAccount",
+      "description": "Account login, credentials, and client-safe Remote operations.",
+      "methods": [
+        "getState",
+        "getProfile",
+        "getBalance",
+        "getNotifications",
+        "getNotificationContent",
+        "reportNotificationEvent",
+        "async rejectToken",
+        "async getDeviceIdentity",
+        "async getPlatformSession",
+        "async resolveToken",
+        "startSignIn",
+        "cancelSignIn",
+        "signOut",
+        "hasRunningAccountTasks",
+        "",
+        "watch"
+      ]
+    },
+    {
+      "key": "deepseekChatImport",
+      "description": "Serves the owner-only export upload route and the limits the browser checks first.",
+      "methods": [
+        "limits"
+      ]
+    },
+    {
+      "key": "deepseekLlmApiExtensions",
+      "description": "Registry of independently owned top-level fields for official DeepSeek requests.",
+      "methods": [
+        "register<K extends keyof DeepSeekLlmApiExtensionMap>",
+        "async prepare"
+      ]
+    },
+    {
+      "key": "directoryPicker",
+      "description": "Abstract directory-picking service.",
+      "methods": [
+        "capability"
+      ]
+    },
+    {
+      "key": "directoryPickerController",
+      "description": "Host service backing the generated `ctx.remote.directoryPicker` namespace.",
+      "methods": [
+        ""
+      ]
+    },
+    {
+      "key": "fileReferences",
+      "description": "Host capability for cancellable file-reference discovery.",
+      "methods": [
+        "list"
+      ]
+    },
+    {
+      "key": "fileUploads",
+      "description": "Host service owning upload storage and receipts keyed by each receiving Agent's exact Session.",
+      "methods": [
+        "registerAgentResolver",
+        "",
+        "async uploadStream",
+        "async uploadImageStream",
+        "resolve",
+        "bindPrompt",
+        "retirePrompt"
+      ]
+    },
+    {
+      "key": "forge",
+      "description": "Registry of forge providers.",
+      "methods": [
+        "register",
+        "repositoryFromRemote",
+        "changeRequestFromUrl",
+        "changeRequestUrl",
+        "async findByHead",
+        "async readiness",
+        "async markReady",
+        "async merge",
+        "async rerunChecks",
+        "async requestReviews",
+        "async reviewerCandidates",
+        "async updateBranch",
+        "async fetchChecks",
+        "async diff",
+        "async readReview",
+        "async writeReview",
+        "async viewedFiles",
+        "async setViewed",
+        "async commits",
+        "async compare",
+        "async submitReview",
+        "async fileText",
+        "fileUrl",
+        "watch",
+        "refresh",
+        "latest"
+      ]
+    },
+    {
+      "key": "forgePanel",
+      "description": "Serves the forge panel.",
+      "methods": [
+        "",
+        "worktreeCleanup",
+        "branches",
+        "diffBases",
+        "track",
+        "dismiss",
+        "refresh",
+        "localDiff",
+        "localCommits",
+        "localText",
+        "changeRequestChecks",
+        "changeRequestCommits",
+        "changeRequestDiff",
+        "changeRequestText",
+        "changeRequestViewed",
+        "setFileViewed",
+        "changeRequestReview",
+        "submitReview",
+        "changeRequestReviewWrite",
+        "markReady",
+        "merge",
+        "rerunChecks",
+        "requestReviews",
+        "reviewerCandidates",
+        "updateBranch",
+        "requestWorktree",
+        "cancelWorktree",
+        "stopCreation",
+        "retryWorktree",
+        "restoreWorktree",
+        "continueInProject"
+      ]
+    },
+    {
+      "key": "forgeSession",
+      "description": "Session-scoped change request bindings.",
+      "methods": [
+        "changeRequests",
+        "track",
+        "discoverBranch",
+        "dismiss",
+        "watch"
+      ]
+    },
+    {
+      "key": "fs",
+      "description": "Abstract filesystem provider.",
+      "methods": [
+        "watch",
+        "resolve",
+        "processPath",
+        "processPathFromHostPath",
+        "fileUrl",
+        "contains",
+        "stat",
+        "lstat",
+        "readText",
+        "streamText",
+        "readBytes",
+        "readByteRange",
+        "listDir",
+        "writeText",
+        "editText",
+        "patchText",
+        "deleteFile",
+        "moveFile"
+      ]
+    },
+    {
+      "key": "goals",
+      "description": "Goal service (`ctx.goals`) backed exclusively by the owning session log.",
+      "methods": [
+        "",
+        "disarm",
+        "create",
+        "block"
+      ]
+    },
+    {
+      "key": "headlessStartup",
+      "description": "What the runner row reads from HEADLESS_STARTUP_SERVICE.",
+      "methods": [
+        "task: string | undefined",
+        "sessionId: string | undefined",
+        "json: boolean",
+        "permissionMode?: string",
+        "approvalPolicy?: ApprovalPolicy",
+        "additionalWritableRoots?: string[]"
+      ]
+    },
+    {
+      "key": "hmr",
+      "description": "Hot reload service with Cordis-compatible module configuration and events.",
+      "methods": [
+        "public baseDir: string",
+        "runExclusive<T>",
+        "async watchConfig",
+        "getOuterStack: ",
+        "async getLinked",
+        "async reconcileProfile"
+      ]
+    },
+    {
+      "key": "inspector",
+      "description": "Shared Host/Client service façade over the realm's source publisher.",
+      "methods": [
+        "publish",
+        "cordis: CordisRuntimeTreeReader"
+      ]
+    },
+    {
+      "key": "jobController",
+      "description": "Host service backing the generated `ctx.remote.job` namespace.",
+      "methods": [
+        ""
+      ]
+    },
+    {
+      "key": "jobs",
+      "description": "Abstract background job registry.",
+      "methods": [
+        "events: JobEvents",
+        "start",
+        "list",
+        "get",
+        "read",
+        "readAt",
+        "kill",
+        "wait",
+        "remove",
+        "attachController"
+      ]
+    },
+    {
+      "key": "liveshareShares",
+      "description": "Owner-only Remote surface over the share-management operations.",
+      "methods": [
+        ""
+      ]
+    },
+    {
+      "key": "llm",
+      "description": "The abstract `llm` service: an adapter registry plus a streaming model-call API, interceptable via the `llm/stream` waterfall.",
+      "methods": [
+        "registerAdapter",
+        "listProviders",
+        "registerConfigurableProviders",
+        "listConfigurableProviders",
+        "registerModelDiscovery",
+        "async discoverModels",
+        "",
+        "providerRetryPolicy",
+        "imageRequestPricing",
+        "imageRequestTarget",
+        "fileRequestText",
+        "async listModels",
+        "async resolveModelInfo",
+        "async resolveCallConfig",
+        "async prepareCall",
+        "stream"
+      ]
+    },
+    {
+      "key": "lsp",
+      "description": "The LSP capability seam (`ctx.lsp`).",
+      "methods": [
+        "registerProvider",
+        "query"
+      ]
+    },
+    {
+      "key": "mcpManager",
+      "description": "The manager service.",
+      "methods": [
+        "list",
+        "register",
+        "",
+        "restart",
+        "async probe"
+      ]
+    },
+    {
+      "key": "mcpResources",
+      "description": "Scoped resource access plus three tools shared by configured MCP servers.",
+      "methods": [
+        "register"
+      ]
+    },
+    {
+      "key": "messageFeedback",
+      "description": "Session-log service; cold operations never construct a Session or Agent.",
+      "methods": [
+        ""
+      ]
+    },
+    {
+      "key": "officeKit",
+      "description": "A provider lifetime owns all converters, queued calls, and temporary files.",
+      "methods": [
+        "generation: OfficeKitGeneration = OfficeKitGeneration",
+        "outputDirectory: string",
+        "async convert",
+        "async renderImages",
+        "async convertTo",
+        "async recalculate",
+        "render",
+        ""
+      ]
+    },
+    {
+      "key": "otel",
+      "description": "Shared transport provider.",
+      "methods": [
+        "createEventReporter",
+        "createSessionLogReporter"
+      ]
+    },
+    {
+      "key": "permissionPresets",
+      "description": "Owns the deployment's configured permission presets, the fixed Auto integration hook, and their write path.",
+      "methods": [
+        "",
+        "registerAuto",
+        "current",
+        "resolve",
+        "optionOf",
+        "set"
+      ]
+    },
+    {
+      "key": "planMode",
+      "description": "`ctx.planMode`: owns logged plan state, applies and narrates selected state at step start, the `plan:policy` section, the `/plan` command, and the conditional exit tool.",
+      "methods": [
+        "get",
+        "set"
+      ]
+    },
+    {
+      "key": "pluginManager",
+      "description": "Manage profile files and apply their declared reload lifecycle.",
+      "methods": [
+        "readBundleDetail",
+        "listVersionExemptions",
+        "setVersionExemption",
+        "listPlugins",
+        "listBundles",
+        "registries",
+        "inspect",
+        "listVersions",
+        "updateBundle",
+        "setPluginEnabled",
+        "setBundleEnabled",
+        "installBundle",
+        "waitForInstall",
+        "cancelInstall",
+        "removeBundle"
+      ]
+    },
+    {
+      "key": "pluginMarket",
+      "description": "Fetches, validates, and caches configured market indexes; annotates entries with the profile's installation facts.",
+      "methods": [
+        "listIndexes",
+        "setIndexes",
+        "search",
+        "async entry",
+        "readEntryDetail"
+      ]
+    },
+    {
+      "key": "pluginRecommendations",
+      "description": "Catalog lookups for card text and the enabling behind the `enable_official_plugin` card.",
+      "methods": [
+        "describe"
+      ]
+    },
+    {
+      "key": "pluginRegistryProbe",
+      "description": "Compares public registry responses on the Host; the Client owns the initial selection.",
+      "methods": [
+        "fastest"
+      ]
+    },
+    {
+      "key": "productAnalytics",
+      "description": "Authenticated event intake; disabled instances do not inspect identity or accept new events.",
+      "methods": [
+        "enabled",
+        "",
+        "report"
+      ]
+    },
+    {
+      "key": "productTelemetry",
+      "description": "Host analytics sender.",
+      "methods": [
+        "emit"
+      ]
+    },
+    {
+      "key": "profileContext",
+      "description": "Current profile facts; scheduling and mutation belong to their callers.",
+      "methods": [
+        "packageManager?: ProfilePnpmInvocation",
+        "startedBundles: readonly string[]",
+        "overlays: readonly PatchOptions[]",
+        "telemetryDisabledEnv: string | undefined"
+      ]
+    },
+    {
+      "key": "ptcRuntime",
+      "description": "Registers one `ctx.ptcRuntime` implementation.",
+      "methods": [
+        "language: string",
+        "isolation: string",
+        "release",
+        "resolve",
+        "run"
+      ]
+    },
+    {
+      "key": "remoteAccess",
+      "description": "Registry of access policies, the Gateway's access decisions, list filtering, and the per-Peer access snapshot.",
+      "methods": [
+        "registerPolicy<K extends Exclude<keyof PrincipalMap, 'owner'>>",
+        "invalidate",
+        "decide",
+        "allows",
+        "snapshotFor",
+        ""
+      ]
+    },
+    {
+      "key": "sandbox",
+      "description": "Abstract process-sandbox service.",
+      "methods": [
+        "confine"
+      ]
+    },
+    {
+      "key": "sandboxPolicy",
+      "description": "The sandbox-policy service (`ctx.sandboxPolicy`).",
+      "methods": [
+        "defaultMode: SandboxMode",
+        "workspaceRoot: string",
+        "additionalWritableRoots: readonly string[] | undefined",
+        "resolve",
+        "registerWritableRoot",
+        "overrideOf"
+      ]
+    },
+    {
+      "key": "schedule",
+      "description": "Shared management service; reads and management writes never activate a Session, and only delivery creates or resumes one.",
+      "methods": [
+        "",
+        "async create",
+        "async list",
+        "async history",
+        "async edit"
+      ]
+    },
+    {
+      "key": "sessionController",
+      "description": "Host service backing the generated `ctx.remote.session` namespace.",
+      "methods": [
+        "resolveAgent",
+        "",
+        "initializeDefaultModel",
+        "canOpenWorkspacePath",
+        "workspaceDesktop",
+        "events",
+        "state",
+        "wait"
+      ]
+    },
+    {
+      "key": "sessionFeedback",
+      "description": "Host Remote through which a product surface records a Session-level remark.",
+      "methods": [
+        ""
+      ]
+    },
+    {
+      "key": "sessionFileReferences",
+      "description": "Host Remote adapter over the composed file-reference provider.",
+      "methods": [
+        "list"
+      ]
+    },
+    {
+      "key": "sessionLogDeepSeek",
+      "description": "Incremental Session-log contributor with caller-owned upload exclusions.",
+      "methods": [
+        "registerExclusion"
+      ]
+    },
+    {
+      "key": "sessionPersistence",
+      "description": "Durable append-only session storage addressed through per-session handles.",
+      "methods": [
+        "identity: symbol = Symbol",
+        "create",
+        "open",
+        "flush",
+        "stat",
+        "list"
+      ]
+    },
+    {
+      "key": "sessionProjectionCache",
+      "description": "The persisted projection cache service.",
+      "methods": [
+        "cachedSnapshot",
+        "cachedPredecessorTitle",
+        "hydratePrepared",
+        "async write",
+        "coldSnapshot"
+      ]
+    },
+    {
+      "key": "sessionProjections",
+      "description": "`ctx.sessionProjections`: the projection unit table and its drive.",
+      "methods": [
+        "register<K extends keyof SessionProjectionMap, S>",
+        "register<K extends string, S>",
+        "onChanged",
+        "onEventChanged",
+        "snapshot",
+        "summaryKeys",
+        "checkpoint",
+        "restoreFloor",
+        "viewCheckpoint",
+        "restore",
+        "hydrate"
+      ]
+    },
+    {
+      "key": "sessionQuery",
+      "description": "Unified live-preferred session query service.",
+      "methods": [
+        "observeSession",
+        "inspectSession<T>",
+        "searchSessions",
+        "searchEvents",
+        "listSessions",
+        "async readSession",
+        "async filterSessions",
+        "async readTitle",
+        "async readTitleSnapshot",
+        "async readTitleSnapshots",
+        "async listEvents",
+        "async filterEvents",
+        "async readSurface",
+        "async traceSession",
+        "async traceEvent",
+        "async readEvent"
+      ]
+    },
+    {
+      "key": "sessionReferenceResolver",
+      "description": "Exact-read consumer that prepares immutable cross-session message context.",
+      "methods": [
+        "async listCandidates",
+        "",
+        "async prepare"
+      ]
+    },
+    {
+      "key": "sessions",
+      "description": "In-memory session store (`ctx.sessions`).",
+      "methods": [
+        "registerMessageProjection",
+        "create",
+        "prepare",
+        "enter",
+        "announce",
+        "async flush",
+        "get",
+        "list",
+        "fork"
+      ]
+    },
+    {
+      "key": "sessionSkillCatalog",
+      "description": "Host service backing `ctx.remote.skills` without activating a cold Agent.",
+      "methods": [
+        "list"
+      ]
+    },
+    {
+      "key": "sessionTelemetry",
+      "description": "Loadable form of the backend contract: one implementation per context — the cordis `Service` registration under the `telemetry` key throws on a duplicate, cordis' standard behavior.",
+      "methods": [
+        "sharing: SessionTelemetrySharingStatus",
+        "emit",
+        "flush?",
+        "shutdown"
+      ]
+    },
+    {
+      "key": "sessionTitle",
+      "description": "Log-backed title fold plus asynchronous fallback generation.",
+      "methods": [
+        "get",
+        "rename",
+        "async refresh",
+        "register"
+      ]
+    },
+    {
+      "key": "settings",
+      "description": "Project Config schemas into forms and own optional instance-level UI policy.",
+      "methods": [
+        "configure",
+        "prepareDocument",
+        "describe",
+        "async update",
+        "async replace",
+        "async mutate"
+      ]
+    },
+    {
+      "key": "settingsController",
+      "description": "Host service backing the generated `ctx.remote.settings` namespace.",
+      "methods": [
+        "describe",
+        "update",
+        "replace",
+        "mutate",
+        "openSettingsDocument"
+      ]
+    },
+    {
+      "key": "shell",
+      "description": "Abstract bash execution service.",
+      "methods": [
+        "resolve",
+        "execute"
+      ]
+    },
+    {
+      "key": "shellEnv",
+      "description": "Registry (`ctx.shellEnv`) for trusted, per-execution `DSH_*` variables.",
+      "methods": [
+        "register",
+        "collect",
+        "list"
+      ]
+    },
+    {
+      "key": "skills",
+      "description": "Layered registry of skill providers, the host+per-scope shape the tools registry established.",
+      "methods": [
+        "registerProvider",
+        "register",
+        "async list",
+        "async snapshot",
+        "async get"
+      ]
+    },
+    {
+      "key": "speechController",
+      "description": "Speech calls never activate or submit to an Agent.",
+      "methods": [
+        "catalog",
+        "",
+        "configure",
+        "prepare",
+        "cancelPreparation",
+        "transcribe"
+      ]
+    },
+    {
+      "key": "speechToText",
+      "description": "Registry shared by all transcription consumers in one Host composition.",
+      "methods": [
+        "register",
+        "listProviders",
+        "async *follow",
+        "snapshot",
+        "async configure",
+        "prepare",
+        "async cancelPreparation",
+        "resolve",
+        "async transcribe"
+      ]
+    },
+    {
+      "key": "spillStore",
+      "description": "Abstract spill storage service.",
+      "methods": [
+        "saveText"
+      ]
+    },
+    {
+      "key": "ssh",
+      "description": "One non-reconnecting SSH session; loss invalidates all active operations.",
+      "methods": [
+        "ready: Promise<Hello>",
+        "async request<T>",
+        "async connectStream",
+        "dispose"
+      ]
+    },
+    {
+      "key": "storage",
+      "description": "The storage hub service.",
+      "methods": [
+        "backend: BackendRegistry = new BackendRegistry",
+        "mount<K extends keyof StorageForms>",
+        "form<K extends keyof StorageForms>"
+      ]
+    },
+    {
+      "key": "storageDomain",
+      "description": "The mounted domain facility.",
+      "methods": [
+        "async open<S extends DomainSpec>",
+        "get",
+        "async closeAll"
+      ]
+    },
+    {
+      "key": "subagentModelSelection",
+      "description": "Host settings owner that records Session authorization before the first model request.",
+      "methods": []
+    },
+    {
+      "key": "subagents",
+      "description": "Named provider registry with managed activations, durable discovery, and local child messaging.",
+      "methods": [
+        "resolveMaxDepth",
+        "startActivation",
+        "rootOf",
+        "namesOf",
+        "async resolveName",
+        "async waitForTreeWork",
+        "async sendMessage",
+        "interrupt",
+        "async drainDescendants",
+        "listDescendants",
+        "",
+        "registerProvider",
+        "getProvider"
+      ]
+    },
+    {
+      "key": "subprocess",
+      "description": "Abstract subprocess service.",
+      "methods": [
+        "resolveExecutable",
+        "terminalEnvironment",
+        "spawn",
+        "spawnTerminal"
+      ]
+    },
+    {
+      "key": "systemPrompt",
+      "description": "Registry service for the prompt inputs assembled before each model step.",
+      "methods": [
+        "section",
+        "getSectionOrder",
+        "getContextOrder",
+        "context",
+        "suppressRuntimeContext",
+        "tools",
+        "variable",
+        "refreshContext",
+        "async assemble"
+      ]
+    },
+    {
+      "key": "terminalController",
+      "description": "Typed Remote control of transient Session-owned terminal processes.",
+      "methods": [
+        "environment",
+        "shells",
+        "list",
+        "create",
+        "async openForAgent",
+        "readScreen",
+        "inspectActivity",
+        "",
+        "rename",
+        "close"
+      ]
+    },
+    {
+      "key": "terminals",
+      "description": "In-process registry for replaceable PTY backends and exact-Agent sessions.",
+      "methods": [
+        "registerBackend",
+        "listBackends",
+        "async spawn",
+        "hasOwnerActivity",
+        "startSend",
+        "read",
+        "signal",
+        "async kill",
+        "list"
+      ]
+    },
+    {
+      "key": "timer",
+      "description": "Disposable timer helpers mixed into Cordis contexts.",
+      "methods": [
+        "timeout",
+        "interval",
+        "interval<R = any>",
+        "throttle<F extends ",
+        "debounce<F extends "
+      ]
+    },
+    {
+      "key": "tokenMeter",
+      "description": "Replay owner for one service-wide estimator and isolated per-session folds.",
+      "methods": [
+        "contextPressure",
+        "measure",
+        "estimateMessage"
+      ]
+    },
+    {
+      "key": "toolResultPruner",
+      "description": "Deterministic head/middle/tail pruning for current tool-result surface nodes.",
+      "methods": [
+        "config: ResolvedConfig",
+        "measureContent",
+        "pruneContent",
+        "pruneSession"
+      ]
+    },
+    {
+      "key": "tools",
+      "description": "Concrete tool registry and scoped executor dispatcher.",
+      "methods": [
+        "register",
+        "restrict",
+        "get",
+        "executable",
+        "async resolve",
+        "definitions",
+        "schemas",
+        "setExecutor",
+        "async execute",
+        "guard",
+        "checkGuards"
+      ]
+    },
+    {
+      "key": "translator",
+      "description": "One Host service with explicit routing, cancellation and quiescent unload.",
+      "methods": [
+        "async availableProviders",
+        "resolve",
+        "async translate"
+      ]
+    },
+    {
+      "key": "typert",
+      "description": "Registry of generated schemas, package reflection, invocations, and Remote dependency providers.",
+      "methods": [
+        "register",
+        "get",
+        "resolve",
+        "list",
+        "getPackage",
+        "listPackages",
+        "toJSONSchema"
+      ]
+    },
+    {
+      "key": "typertGateway",
+      "description": "Resolve strict generated definitions or conservative SRC markers against current Cordis Services and Typert providers.",
+      "methods": [
+        "wireStream: TypertGatewayWireStream = { open: ",
+        "hasLiveClient",
+        "getPendingRemoteEvents",
+        "registerRemoteEvents",
+        "async invoke",
+        "async stream"
+      ]
+    },
+    {
+      "key": "userQuestions",
+      "description": "`ctx.userQuestions`: validation plus the scoped answerer waterfall.",
+      "methods": [
+        "answer",
+        "",
+        "async askTimed",
+        "async ask"
+      ]
+    },
+    {
+      "key": "web",
+      "description": "The web access service.",
+      "methods": [
+        "registerSearchProvider",
+        "registerFetchProvider",
+        "listProviders",
+        "async search",
+        "async searchReady",
+        "async fetch",
+        "async fetchReady"
+      ]
+    },
+    {
+      "key": "webApp",
+      "description": "The Web GUI this process serves, provided by the `web-runtime` row.",
+      "methods": [
+        "getAdvertisedUrl"
+      ]
+    },
+    {
+      "key": "webhookRuntime",
+      "description": "Fire-and-forget rule runtime.",
+      "methods": [
+        "register<K extends string>",
+        "dispatch<K extends string>"
+      ]
+    },
+    {
+      "key": "webServer",
+      "description": "The browser HTTP carrier service.",
+      "methods": [
+        "getOrigin",
+        "register",
+        "registerUpgrade",
+        "registerFallback",
+        "async readResource",
+        "tapIndex",
+        "applyIndexTaps",
+        "collectIndexInjections",
+        "renderIndex"
+      ]
+    },
+    {
+      "key": "workflowEngine",
+      "description": "Workflow Service Definition contract.",
+      "methods": [
+        "start"
+      ]
+    },
+    {
+      "key": "workingDirectory",
+      "description": "One owner for each Session's effective directory and its model-visible changes.",
+      "methods": [
+        "defaultDirectory: string",
+        "get",
+        "ensure",
+        "set"
+      ]
+    },
+    {
+      "key": "workspaceChanges",
+      "description": "Serves the summaries and file comparisons the recorder keeps for live Sessions.",
+      "methods": [
+        "summary",
+        "diff"
+      ]
+    },
+    {
+      "key": "workspaceController",
+      "description": "Host service backing the generated `ctx.remote.workspace` namespace.",
+      "methods": [
+        ""
+      ]
+    },
+    {
+      "key": "workspaceFiles",
+      "description": "Host Remote file reads and workspace directory observations over the composed filesystem.",
+      "methods": [
+        "read",
+        "readBytes",
+        "stat",
+        "list",
+        "search",
+        ""
+      ]
+    },
+    {
+      "key": "workspaceRegistry",
+      "description": "Durable workspace registry.",
+      "methods": [
+        "async create",
+        "initializeDefault",
+        "get",
+        "list",
+        "delete",
+        "insertBefore",
+        "archiveSession",
+        "unarchiveSession",
+        "pinSession",
+        "unpinSession",
+        "async resolveByPath"
+      ]
+    },
+    {
+      "key": "worktrees",
+      "description": "Creates retained Git worktrees under the mounted filesystem and sandbox providers, records each creation in the Session log, and reclaims a clean, unreferenced checkout when the Session that created it is archived.",
+      "methods": [
+        "async create",
+        "async restore",
+        "async cleanupOf"
+      ]
+    }
+  ]
+}

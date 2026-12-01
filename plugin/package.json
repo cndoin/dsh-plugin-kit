@@ -1,0 +1,26 @@
+{
+  "name": "dsh-plugin-kit-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DeepSeek Harness bundle that exposes dsh-plugin-kit's checks as agent tools.",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  },
+  "keywords": ["deepseek-harness", "dsh", "dsh-plugin", "plugin", "validation"],
+  "license": "MIT",
+  "engines": { "node": ">=20" }
+}

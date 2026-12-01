@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Plugin Kit",
+    "description": "Validate DSH plugin bundles and look up Host Services.",
+    "detail": "./docs/DETAIL.md"
+  }
+}
