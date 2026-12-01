@@ -258,7 +258,21 @@ That last row matters: a rate-limited check must not tell a maintainer their lis
 is broken. A repository that redirects to a different slug is reported as moved, but
 is still ok.
 
-`--limit N` bounds the work, `--json` prints the full result set.
+`--limit N` bounds the work, `--json` prints the full result set, and `--write` rewrites the
+file in place:
+
+```
+$ dsh-service-check links README.md --write
+Updated README.md:
+  + PerryLink/dsh-plugin-kit
+  + Noob-stupid/example-gone
+```
+
+`--write` only touches the line that holds the link, so list structure, indentation and
+surrounding prose survive. It is idempotent: an entry that already carries the note is left
+alone, and an archived note is removed again if that repository comes back. A dead note is
+never removed, because a deleted repository does not return. The note goes inside a trailing
+sentence period rather than after it, in both English and Chinese.
 
 There is also `action-link/`, which runs the link check on a schedule. It is a separate action
 because the two have different failure semantics: a bundle that fails validation is the author's

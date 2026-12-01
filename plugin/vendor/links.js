@@ -140,3 +140,104 @@ export function suggestAnnotations(results, annotate = (e) => `（已归档）`)
   }
   return suggestions
 }
+
+/**
+ * Rewrite a markdown document so the affected entries carry their status inline.
+ *
+ * This is the step every maintainer did by hand after reading the report: open the
+ * file, find the line, append a note. It is mechanical, so it belongs here.
+ *
+ * The rules that matter are about not damaging the list:
+ *
+ * - Only the line that holds the link is touched. Nothing is inserted above or
+ *   below it, so list structure, indentation and surrounding prose survive.
+ * - An entry that already carries the note is left alone, which makes the
+ *   operation idempotent and lets it run on every push.
+ * - An archived repository can revive, so a stale note is removed rather than
+ *   accumulated. A dead link cannot revive, so its note stays.
+ * - The note goes before a trailing sentence period when there is one, because
+ *   `Foo （已归档） .` is wrong in Chinese and awkward in English.
+ *
+ * @param {string} markdown
+ * @param {import('./links.js').LinkResult[]} results
+ * @param {{archived?: string, gone?: string}} notes
+ * @returns {{text: string, changed: Array<{slug: string, action: 'added'|'removed'}>}}
+ */
+export function applyLinkAnnotations(markdown, results, notes = {}) {
+  const archivedNote = notes.archived ?? '（已归档）'
+  const goneNote = notes.gone ?? '（仓库已删除，链接失效）'
+
+  const bySlug = new Map()
+  for (const entry of results) {
+    const slug = `${entry.owner}/${entry.repo}`
+    const info = { slug, note: null }
+    if (entry.state === 'archived') info.note = archivedNote
+    else if (entry.state === 'gone') info.note = goneNote
+    bySlug.set(slug.toLowerCase(), info)
+  }
+
+  const changed = []
+  const stripTrailing = (line, note) => {
+    // Remove an existing "note" plus the whitespace that led into it.
+    const index = line.lastIndexOf(note)
+    if (index === -1) return null
+    const before = line.slice(0, index).replace(/[\s,;，；]+$/u, '')
+    return before + line.slice(index + note.length)
+  }
+
+  const lines = markdown.split('\n')
+  const rewritten = lines.map((line) => {
+    let updated = line
+    for (const [, info] of bySlug) {
+      const needle = `github.com/${info.slug.toLowerCase()}`
+      const position = updated.toLowerCase().indexOf(needle)
+      if (position === -1) continue
+
+      // A line can name a repository inside a longer path; only rewrite when the
+      // slug is the whole repository segment.
+      const tail = updated.slice(position + needle.length)
+      if (/^[A-Za-z0-9_.-]/.test(tail)) continue
+
+      const hasArchived = updated.includes(archivedNote)
+      const hasGone = updated.includes(goneNote)
+
+      if (info.note === null) {
+        // Reachable again: drop a stale archived note, but never resurrect a dead one.
+        if (hasArchived) {
+          const stripped = stripTrailing(updated, archivedNote)
+          if (stripped !== null && stripped !== updated) {
+            updated = stripped
+            changed.push({ slug: info.slug, action: 'removed' })
+          }
+        }
+        continue
+      }
+
+      if (updated.includes(info.note)) continue
+
+      // Replace the other note rather than stacking both.
+      let base = updated
+      if (hasArchived) {
+        const stripped = stripTrailing(base, archivedNote)
+        if (stripped !== null) base = stripped
+      }
+      if (hasGone) {
+        const stripped = stripTrailing(base, goneNote)
+        if (stripped !== null) base = stripped
+      }
+
+      const trimmed = base.replace(/\s+$/u, '')
+      const trailing = base.slice(trimmed.length)
+      // A line usually ends in a sentence period; the note belongs inside it, not after.
+      const period = /[.。]$/u.exec(trimmed)
+      const body = period ? trimmed.slice(0, -1) : trimmed
+      const end = period ? period[0] : ''
+      updated = `${body} ${info.note}${end}${trailing}`
+      changed.push({ slug: info.slug, action: 'added' })
+    }
+    return updated
+  })
+
+  return { text: rewritten.join('\n'), changed }
+}
+
