@@ -1,9 +1,23 @@
 # Usage
 
+## Get the command
+
+This repository is not on npm, because the `dsh-plugin-kit` name on npm belongs to someone else.
+Clone it and link it once:
+
+```sh
+git clone https://github.com/cndoin/dsh-plugin-kit
+cd dsh-plugin-kit
+npm link            # provides `dsh-plugin-kit` and `dshpk` on your PATH
+```
+
+Without linking, every command below also works as
+`node /path/to/dsh-plugin-kit/bin/dsh-plugin-kit.js …`.
+
 ## Generate a bundle
 
 ```sh
-npx dsh-plugin-kit new my-plugin --kind ui --description "Shows X in the composer dock"
+dsh-plugin-kit new my-plugin --kind ui --description "Shows X in the composer dock"
 ```
 
 `--kind` decides what gets generated:
@@ -19,14 +33,14 @@ Then install the directory in DeepSeek Harness through **Plugins** > **Add plugi
 ## Check before installing
 
 ```sh
-npx dsh-plugin-kit doctor my-plugin
+dsh-plugin-kit doctor my-plugin
 ```
 
 Exit code is `0` when every bundle passes, `1` when any bundle has an error, `2` when no bundle
 was found. That makes it usable directly as a CI step:
 
 ```yaml
-- run: npx dsh-plugin-kit doctor --quiet .   # fails the job on errors
+- run: dsh-plugin-kit doctor --quiet .   # fails the job on errors
 ```
 
 ## Read the report
@@ -49,7 +63,7 @@ my-plugin
 repository holding several plugins needs one command:
 
 ```sh
-npx dsh-plugin-kit doctor packages/
+dsh-plugin-kit doctor packages/
 ```
 
 ## Use it from code
