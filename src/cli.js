@@ -8,9 +8,9 @@ import { TEMPLATES } from './templates/index.js'
 import { applyFixes, FIXABLE } from './fix.js'
 import { loadCatalog, suggestServices, sketchFor } from './services.js'
 import { detectDshVersion, compareCatalog } from './version.js'
-import { checkMarkdownLinks, suggestAnnotations } from './links.js'
+import { checkMarkdownLinks, suggestAnnotations, applyLinkAnnotations } from './links.js'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const ICONS = { error: '\u2716', warn: '\u26a0', info: '\u2139' }
@@ -333,6 +333,17 @@ export async function main(argv) {
       const notes = suggestAnnotations(results)
       process.stdout.write('Suggested annotations:\n')
       for (const note of notes) process.stdout.write(`  ${note.slug}  ${note.note}\n`)
+    }
+
+    if (flags.write) {
+      const { text, changed } = applyLinkAnnotations(markdown, results)
+      if (changed.length === 0) {
+        process.stdout.write(`\nNo annotation changes for ${source}\n`)
+      } else {
+        await writeFile(source, text, 'utf8')
+        process.stdout.write(`\nUpdated ${source}:\n`)
+        for (const entry of changed) process.stdout.write(`  ${entry.action === 'added' ? '+' : '-'} ${entry.slug}\n`)
+      }
     }
     return broken.length > 0 ? 1 : 0
   }
