@@ -66,6 +66,47 @@ export async function findBundles(root, depth = 0, out = []) {
 }
 
 /**
+ * Explain why a directory yielded no bundle.
+ *
+ * "No bundle found" is the least useful thing to tell someone who thinks they
+ * wrote one. The most common near miss is declaring `dsh.client` and assuming
+ * that makes the package installable; the second is a manifest that will not
+ * parse. Both are worth naming.
+ *
+ * @param {string} root Directory that was scanned.
+ * @returns {Promise<string>} A sentence naming the likely cause.
+ */
+export async function explainNoBundle(root) {
+  const manifestPath = join(root, 'package.json')
+  if (!existsSync(manifestPath)) {
+    return `${root} has no package.json, so it is not a package at all.`
+  }
+  let manifest
+  try {
+    manifest = await readJson(manifestPath)
+  } catch (error) {
+    return `${manifestPath} is not valid JSON (${error.message}), so it cannot be read as a bundle.`
+  }
+  if (manifest?.dsh?.client && !manifest?.dsh?.bundle) {
+    return (
+      `${manifestPath} declares dsh.client but not dsh.bundle. ` +
+      'dsh.client only adds browser UI to a package; it does not make the package installable. ' +
+      'Add "dsh": { "bundle": { "patch": "./cordis.patch.yml" } } and a matching patch file.'
+    )
+  }
+  if (manifest?.dsh && !manifest.dsh.bundle) {
+    return `${manifestPath} has a "dsh" field but no "dsh.bundle", so it is not an installable bundle.`
+  }
+  if (!manifest?.dsh) {
+    return (
+      `${manifestPath} has no "dsh" field. A bundle declares ` +
+      '"dsh": { "bundle": { "patch": "./cordis.patch.yml" } } in its package.json.'
+    )
+  }
+  return `No package under ${root} declares dsh.bundle.`
+}
+
+/**
  * Validate one bundle directory.
  *
  * @param {string} dir Absolute path of the package that owns `cordis.patch.yml`.

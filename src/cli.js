@@ -1,7 +1,7 @@
 /** Command line surface: `new` and `doctor`. */
 
 import { resolve } from 'node:path'
-import { checkBundle, findBundles } from './doctor.js'
+import { checkBundle, findBundles, explainNoBundle } from './doctor.js'
 import { parseYaml } from './yaml.js'
 import { scaffold, PLUGIN_KINDS } from './scaffold.js'
 import { TEMPLATES } from './templates/index.js'
@@ -264,10 +264,7 @@ export async function main(argv) {
     const target = resolve(positional[1] ?? '.')
     const bundles = await findBundles(target)
     if (bundles.length === 0) {
-      process.stderr.write(
-        `No DSH bundle found under ${target}.\n` +
-          'A bundle is a package whose package.json declares "dsh": { "bundle": { "patch": ... } }.\n',
-      )
+      process.stderr.write(`${await explainNoBundle(target)}\n`)
       return 2
     }
 
