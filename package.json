@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-kit",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Scaffold and validate DeepSeek Harness (DSH) plugins. One command, zero dependencies.",
   "type": "module",
   "bin": {

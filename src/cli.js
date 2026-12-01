@@ -6,6 +6,9 @@ import { parseYaml } from './yaml.js'
 import { scaffold, PLUGIN_KINDS } from './scaffold.js'
 import { TEMPLATES } from './templates/index.js'
 import { applyFixes, FIXABLE } from './fix.js'
+import { loadCatalog, suggestServices, sketchFor } from './services.js'
+import { detectDshVersion, compareCatalog } from './version.js'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -56,6 +59,8 @@ const HELP = `dsh-plugin-kit \u2014 scaffold and validate DeepSeek Harness plugi
 
 Usage
   dsh-plugin-kit new <dir> [--kind host|tool|ui] [--template <name>] [--name <pkg>] [--description <text>] [--force]
+  dsh-plugin-kit init [dir]            Which Services does this package probably need?
+  dsh-plugin-kit services [query]      Browse the Host Service catalog
   dsh-plugin-kit doctor [dir] [--json] [--quiet] [--fix]
   dsh-plugin-kit templates
   dsh-plugin-kit kinds
@@ -161,6 +166,98 @@ export async function main(argv) {
       process.stderr.write(`error: ${error.message}\n`)
       return 1
     }
+  }
+
+  if (command === 'init') {
+    const target = resolve(positional[1] ?? '.')
+    const manifestPath = join(target, 'package.json')
+    if (!existsSync(manifestPath)) {
+      process.stderr.write(
+        `No package.json in ${target}.\n` +
+          'Use `dsh-plugin-kit new <dir>` to create a bundle, or `init` inside an existing package.\n',
+      )
+      return 2
+    }
+    let manifest
+    try {
+      manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    } catch (error) {
+      process.stderr.write(`error: package.json is not valid JSON: ${error.message}\n`)
+      return 1
+    }
+
+    const catalog = await loadCatalog()
+    const suggestions = suggestServices(manifest, catalog)
+    const installed = await detectDshVersion()
+    const verdict = compareCatalog(installed.version, catalog.dshVersion)
+
+    if (flags.json) {
+      process.stdout.write(
+        `${JSON.stringify({ manifest: { name: manifest.name, description: manifest.description }, catalog: { dshVersion: catalog.dshVersion, capturedAt: catalog.capturedAt }, installed, verdict, suggestions }, null, 2)}\n`,
+      )
+      return 0
+    }
+
+    process.stdout.write(`${manifest.name ?? '(unnamed package)'} in ${target}\n`)
+    process.stdout.write(
+      `  catalog: ${catalog.services.length} Host Services captured from DSH ${catalog.dshVersion} on ${catalog.capturedAt}\n`,
+    )
+    process.stdout.write(
+      `  installed: ${installed.version ?? 'unknown'}${installed.source ? ` (from ${installed.source})` : ''}\n`,
+    )
+    if (verdict.state === 'stale') process.stdout.write(`  ${paint('\u26a0', 'yellow', useColor())} ${verdict.message}\n`)
+    process.stdout.write('\n')
+
+    if (suggestions.length === 0) {
+      process.stdout.write('No obvious Service matches in the name or description.\n')
+      process.stdout.write(`Browse all ${catalog.services.length} with: dsh-plugin-kit services\n`)
+      return 0
+    }
+
+    process.stdout.write('This package may need:\n')
+    for (const suggestion of suggestions) {
+      process.stdout.write(`  ${suggestion.key.padEnd(18)} ${suggestion.description}\n`)
+      process.stdout.write(`  ${' '.repeat(18)} ${paint(`matched because ${suggestion.reason}`, 'dim', useColor())}\n`)
+    }
+    process.stdout.write(
+      `\nDeclare them:\n  export const inject = [${suggestions.map((s) => `'${s.key}'`).join(', ')}]\n`,
+    )
+
+    const sketches = sketchFor(suggestions.map((s) => s.key), catalog)
+    if (sketches.length > 0) {
+      process.stdout.write('\nSketch for apply:\n')
+      for (const sketch of sketches) process.stdout.write(`  ${sketch.snippet}\n`)
+    }
+    return 0
+  }
+
+  if (command === 'services') {
+    const catalog = await loadCatalog()
+    const query = positional[1]
+    const matched = query
+      ? catalog.services.filter(
+          (s) => s.key.toLowerCase().includes(query.toLowerCase()) || s.description.toLowerCase().includes(query.toLowerCase()),
+        )
+      : catalog.services
+
+    if (flags.json) {
+      process.stdout.write(`${JSON.stringify(matched, null, 2)}\n`)
+      return 0
+    }
+    if (matched.length === 0) {
+      process.stderr.write(`No Service matches "${query}".\n`)
+      return 1
+    }
+    process.stdout.write(`${matched.length} of ${catalog.services.length} Host Services (catalog from DSH ${catalog.dshVersion})\n\n`)
+    for (const service of matched) {
+      process.stdout.write(`${service.key}\n`)
+      process.stdout.write(`  ${service.description}\n`)
+      if (service.methods?.length) {
+        process.stdout.write(`  ${paint(service.methods.join(', '), 'dim', useColor())}\n`)
+      }
+      process.stdout.write('\n')
+    }
+    return 0
   }
 
   if (command === 'doctor') {

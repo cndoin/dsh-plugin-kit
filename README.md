@@ -139,6 +139,44 @@ makes a broken `meta.detail` reachable. It stops after five passes.
 | `meta/detail-missing` | removes a `meta.detail` that points at a missing file |
 | `meta/detail-escape` | removes a `meta.detail` that points outside the package |
 
+### `dsh-plugin-kit init [dir]`
+
+Answers "which Services does this package need?" from the catalog, before you write a line of
+`apply`. It reads the package name and description, matches them against the 109 Host Services,
+and prints the `inject` line plus a sketch of the first recorded method for each match.
+
+```
+$ dsh-plugin-kit init .
+dsh-plugin-kit in /repo/dsh-plugin-kit
+  catalog: 109 Host Services captured from DSH 0.2.1-rc.5 on 2026-12-01
+  installed: 0.2.1-rc.5 (from ~/.dsh/profiles/desktop/node_modules/@deepseek-ai/dsh-brand)
+
+This package may need:
+  pluginManager      Manage profile files and apply their declared reload lifecycle.
+                     matched because "plugin" appears in the name or description
+
+Declare them:
+  export const inject = ['pluginManager']
+
+Sketch for apply:
+  ctx.pluginManager.readBundleDetail(/* … */)  // Manage profile files, …
+```
+
+It is a hint generator, not an oracle. Every suggestion states why it matched, and the sketches
+use method names recorded in the catalog rather than invented ones. When nothing matches it says
+so instead of padding the list.
+
+### `dsh-plugin-kit services [query]`
+
+Browses the catalog. No argument lists all 109 with their descriptions and method names; a
+positional argument filters by Service name or description.
+
+```sh
+dsh-plugin-kit services          # everything
+dsh-plugin-kit services tool     # 6 matches
+dsh-plugin-kit services --json   # machine readable
+```
+
 ## What it checks
 
 **Errors** — DSH cannot load the bundle as written.
