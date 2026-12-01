@@ -24,13 +24,11 @@ const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" wi
 /** Rules this module can repair, and what it does for each. */
 export const FIXABLE = {
   'manifest/type': 'adds "type": "module"',
-  'mcp/legacy': 'adds the dsh.bundle.patch declaration',
   'meta/locale-export': 'exports ./locale/*.json',
   'meta/locale-en': 'creates locale/en.json',
   'meta/title': 'fills meta.title from the package name',
   'meta/description': 'fills meta.description from the package description',
   'meta/icon': 'exports ./icon and writes a placeholder icon',
-  'meta/icon-file': 'writes a placeholder icon.svg',
   'meta/detail-missing': 'removes a meta.detail that points at a missing file',
   'meta/detail-escape': 'removes a meta.detail that points outside the package',
 }
