@@ -12,6 +12,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { checkServices, loadCatalog, resolveEntryModule } from './services.js'
+import { detectDshVersion, compareCatalog } from './version.js'
 
 export const SEVERITY = { error: 'error', warn: 'warn', info: 'info' }
 
@@ -326,6 +327,22 @@ export async function checkBundle(dir, io) {
       }
       if (catalog) {
         for (const item of checkServices(source, catalog)) diagnostics.push(item)
+
+        // The catalog is a snapshot. Say so when it does not match the release
+        // the author is actually running, instead of letting a stale snapshot
+        // look authoritative.
+        const installed = await detectDshVersion()
+        const verdict = compareCatalog(installed.version, catalog.dshVersion)
+        if (verdict.state === 'stale') {
+          diagnostics.push(
+            diagnostic(
+              SEVERITY.info,
+              'service/catalog-stale',
+              verdict.message,
+              'Regenerate the catalog with cordis_inspect_query host/Service.listService.',
+            ),
+          )
+        }
       }
     } catch (error) {
       diagnostics.push(
