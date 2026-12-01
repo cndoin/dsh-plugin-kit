@@ -13,6 +13,7 @@
  */
 
 import { checkBundle, findBundles, explainNoBundle, SEVERITY } from './src/doctor.js'
+import { parseYaml } from './src/yaml.js'
 import { loadCatalog, suggestServices, sketchFor } from './src/services.js'
 import { detectDshVersion, compareCatalog } from './src/version.js'
 
@@ -44,24 +45,27 @@ export async function apply(ctx) {
     },
     async execute({ path }) {
       const root = path ?? process.cwd()
-      const bundles = findBundles(root)
-      if (bundles.length === 0) return text(explainNoBundle(root))
+      const bundles = await findBundles(root)
+      if (bundles.length === 0) return text(await explainNoBundle(root))
 
-      const reports = bundles.map((dir) => checkBundle(dir))
+      const reports = []
+      for (const entry of bundles) reports.push(await checkBundle(entry.dir, { parseYaml }))
+      const issuesOf = (report) => report.diagnostics ?? []
       const errors = reports.reduce(
-        (n, r) => n + r.issues.filter((i) => i.severity === SEVERITY.error).length,
+        (n, r) => n + issuesOf(r).filter((i) => i.severity === SEVERITY.error).length,
         0,
       )
       const warnings = reports.reduce(
-        (n, r) => n + r.issues.filter((i) => i.severity === SEVERITY.warn).length,
+        (n, r) => n + issuesOf(r).filter((i) => i.severity === SEVERITY.warn).length,
         0,
       )
 
       const lines = [`${reports.length} bundle(s): ${errors} error(s), ${warnings} warning(s)`]
       for (const report of reports) {
         lines.push('', report.name)
-        if (report.issues.length === 0) lines.push('  clean')
-        for (const issue of report.issues) {
+        const issues = issuesOf(report)
+        if (issues.length === 0) lines.push('  clean')
+        for (const issue of issues) {
           lines.push(`  ${issue.severity === SEVERITY.error ? 'x' : '!'} ${issue.rule}  ${issue.message}`)
         }
       }
@@ -124,8 +128,7 @@ export async function apply(ctx) {
         lines.push('', key)
         lines.push(sketchFor([key], catalog))
       }
-      return text(lines.join('\n'))
-    },
+      return text(lines.join('\n'))    },
   })
 
   ctx.tools.register({
@@ -133,7 +136,7 @@ export async function apply(ctx) {
     description: 'Report the Service catalog this bundle carries and whether the running Host matches it.',
     parameters: { type: 'object', properties: {} },
     async execute() {
-      const installed = detectDshVersion(process.env)
+      const installed = await detectDshVersion(process.env)
       const verdict = compareCatalog(installed, catalog.dshVersion)
       return text(
         [
