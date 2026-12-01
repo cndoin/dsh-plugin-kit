@@ -160,7 +160,7 @@ export async function main(argv) {
       const suffix = result.template ? ` from template "${result.template}"` : ''
       process.stdout.write(`Created ${result.name} (${result.kind}) in ${result.dir}${suffix}\n`)
       for (const file of result.written) process.stdout.write(`  ${file}\n`)
-      process.stdout.write(`\nNext: npx dsh-plugin-kit doctor ${target}\n`)
+      process.stdout.write(`\nNext: dsh-plugin-kit doctor ${target}\n`)
       return 0
     } catch (error) {
       process.stderr.write(`error: ${error.message}\n`)
