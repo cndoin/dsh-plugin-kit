@@ -184,6 +184,32 @@ dsh-plugin-kit services tool     # 6 matches
 dsh-plugin-kit services --json   # machine readable
 ```
 
+## Use it in CI
+
+The repository also ships a GitHub Action, so a plugin repository can refuse a broken bundle
+before anyone installs it. Because this project is not on npm, check the action out first and point
+`uses:` at that checkout:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: actions/checkout@v4
+  with:
+    repository: cndoin/dsh-plugin-kit
+    path: .dsh-plugin-kit
+- uses: ./.dsh-plugin-kit/action
+  with:
+    path: .
+```
+
+It writes a job summary table, annotates every diagnostic inline on the diff, and exposes `errors`
+and `warnings` as outputs:
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `path` | `.` | Directory to scan |
+| `fail-on-warning` | `false` | Treat warnings as failures too |
+| `json` | `false` | Also print the machine-readable report |
+
 ## What it checks
 
 **Errors** — DSH cannot load the bundle as written.
