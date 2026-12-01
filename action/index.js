@@ -79,6 +79,6 @@ async function run() {
 }
 
 run().catch((error) => {
-  annotation('error', `dsh-plugin-kit action crashed: ${error?.message ?? error}`)
+  annotation('error', `dsh-service-check action crashed: ${error?.message ?? error}`)
   process.exitCode = 1
 })

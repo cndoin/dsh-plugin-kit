@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Mcp bridge",
-    "description": "A DeepSeek Harness plugin created by dsh-plugin-kit."
+    "description": "A DeepSeek Harness plugin created by dsh-service-check."
   }
 }

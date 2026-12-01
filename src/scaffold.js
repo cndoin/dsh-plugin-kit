@@ -177,7 +177,7 @@ function clientSource(name, id) {
 export async function scaffold(targetDir, options = {}) {
   const dir = resolve(targetDir)
   let kind = options.kind ?? 'host'
-  const description = options.description ?? `A DeepSeek Harness plugin created by dsh-plugin-kit.`
+  const description = options.description ?? `A DeepSeek Harness plugin created by dsh-service-check.`
   let overlay = {}
 
   if (options.template) {
@@ -220,7 +220,7 @@ export async function scaffold(targetDir, options = {}) {
       2,
     )}\n`,
     'icon.svg': ICON_SVG,
-    'README.md': `# ${id}\n\n${description}\n\n## Install\n\nInstall this directory in DeepSeek Harness through **Plugins** > **Add plugin**, or use\n\`dsh-plugin-kit\`'s own checker first:\n\n\`\`\`\nnpx dsh-plugin-kit doctor .\n\`\`\`\n`,
+    'README.md': `# ${id}\n\n${description}\n\n## Install\n\nInstall this directory in DeepSeek Harness through **Plugins** > **Add plugin**, or use\n\`dsh-service-check\`'s own checker first:\n\n\`\`\`\nnpx dsh-service-check doctor .\n\`\`\`\n`,
     'LICENSE': 'MIT License\n\nCopyright (c) the authors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the "Software"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.\n',
   }
 

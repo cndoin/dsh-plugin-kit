@@ -10,7 +10,7 @@ import { parseYaml } from '../src/yaml.js'
 const io = { parseYaml }
 
 async function withTemp(fn) {
-  const dir = await mkdtemp(join(tmpdir(), 'dshpk-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsc-'))
   try {
     return await fn(dir)
   } finally {

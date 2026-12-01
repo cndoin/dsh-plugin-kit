@@ -1,8 +1,8 @@
-# dsh-plugin-kit 推广素材
+# dsh-service-check 推广素材
 
 > ## ⚠️ 暂时不要发这三段文案
 >
-> `npx dsh-plugin-kit` 装到的**不是这个仓库的代码**：npm 上 `dsh-plugin-kit` 已被他人占用
+> `npx dsh-service-check` 装到的**不是这个仓库的代码**：npm 上 `dsh-service-check` 已被他人占用
 > （维护者 `sutang-vain`，版本 0.1.0，功能描述与本项目重叠）。
 >
 > 详情与处理方案见 [BLOCKED-npm-name.md](BLOCKED-npm-name.md)。
@@ -18,7 +18,7 @@
 **标题**
 
 ```
-[开源] dsh-plugin-kit — 写 DSH 插件前先跑一遍检查，省掉"装上去才发现名字显示成包名"
+[开源] dsh-service-check — 写 DSH 插件前先跑一遍检查，省掉"装上去才发现名字显示成包名"
 ```
 
 **正文**
@@ -34,10 +34,10 @@ DeepSeek Harness 没有官方插件市场，几个社区市场的元数据格式
 
 这些问题都不难查，但每次都要翻文档 + 装上去试错。
 
-所以写了 dsh-plugin-kit，零依赖，一条命令：
+所以写了 dsh-service-check，零依赖，一条命令：
 
-  npx dsh-plugin-kit new my-plugin --template theme
-  npx dsh-plugin-kit doctor my-plugin
+  npx dsh-service-check new my-plugin --template theme
+  npx dsh-service-check doctor my-plugin
 
 doctor 覆盖 20 条规则：清单字段、patch 操作、插件行、client 半边、显示元数据。
 退出码 0/1/2，可以直接当 CI 门禁用。
@@ -53,7 +53,7 @@ doctor 覆盖 20 条规则：清单字段、patch 操作、插件行、client �
 
 23 个测试，4 个模板（theme / mcp / tool / decoration），examples/ 里有生成产物。
 
-https://github.com/cndoin/dsh-plugin-kit
+https://github.com/cndoin/dsh-service-check
 
 MIT 许可。
 
@@ -67,7 +67,7 @@ MIT 许可。
 **Title**
 
 ```
-dsh-plugin-kit — scaffold DSH bundles that already satisfy the Loader, then check before you install
+dsh-service-check — scaffold DSH bundles that already satisfy the Loader, then check before you install
 ```
 
 **Body**
@@ -83,11 +83,11 @@ The expensive part of writing a plugin isn't the code — it's these:
 
 None are hard to find, but each one costs a doc dive plus a reinstall to confirm.
 
-So: `dsh-plugin-kit`. Zero dependencies, two commands.
+So: `dsh-service-check`. Zero dependencies, two commands.
 
 ```
-npx dsh-plugin-kit new my-plugin --template theme
-npx dsh-plugin-kit doctor my-plugin
+npx dsh-service-check new my-plugin --template theme
+npx dsh-service-check doctor my-plugin
 ```
 
 `doctor` covers 20 rules across the manifest, patch operations, plugin rows, the client half,
@@ -107,7 +107,7 @@ Two deliberate tradeoffs:
 23 tests, 4 templates (theme / mcp / tool / decoration), and `examples/` holds the generated
 output so you can read it without running anything.
 
-https://github.com/cndoin/dsh-plugin-kit
+https://github.com/cndoin/dsh-service-check
 
 If you've hit a DSH plugin pitfall that `doctor` should catch, open an issue — I'll add the rule.
 ```
@@ -134,11 +134,11 @@ that inserts plugin rows. The failure modes are quiet ones: omit "type": "module
 never loads, with no error. Duplicate a row id and the earlier row is silently overridden. Skip
 meta.title and Plugin Manager displays your package name where a title belongs.
 
-dsh-plugin-kit generates a bundle that already satisfies those contracts, and checks an existing
+dsh-service-check generates a bundle that already satisfies those contracts, and checks an existing
 one before you install it.
 
-    npx dsh-plugin-kit new my-plugin --template theme
-    npx dsh-plugin-kit doctor my-plugin
+    npx dsh-service-check new my-plugin --template theme
+    npx dsh-service-check doctor my-plugin
 
 20 rules across the manifest, patch operations, plugin rows, the client half and display metadata.
 Exit codes 0/1/2, usable as a CI gate.
@@ -157,7 +157,7 @@ it's written into the README's Limits section.
 23 tests, 4 templates, and examples/ contains four generated bundles so the output is readable
 without running the generator.
 
-https://github.com/cndoin/dsh-plugin-kit
+https://github.com/cndoin/dsh-service-check
 ```
 
 ---

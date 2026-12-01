@@ -2,22 +2,22 @@
 
 ## Get the command
 
-This repository is not on npm, because the `dsh-plugin-kit` name on npm belongs to someone else.
+This repository is not on npm, because the `dsh-service-check` name on npm belongs to someone else.
 Clone it and link it once:
 
 ```sh
-git clone https://github.com/cndoin/dsh-plugin-kit
-cd dsh-plugin-kit
-npm link            # provides `dsh-plugin-kit` and `dshpk` on your PATH
+git clone https://github.com/cndoin/dsh-service-check
+cd dsh-service-check
+npm link            # provides `dsh-service-check` and `dsc` on your PATH
 ```
 
 Without linking, every command below also works as
-`node /path/to/dsh-plugin-kit/bin/dsh-plugin-kit.js …`.
+`node /path/to/dsh-service-check/bin/dsh-service-check.js …`.
 
 ## Generate a bundle
 
 ```sh
-dsh-plugin-kit new my-plugin --kind ui --description "Shows X in the composer dock"
+dsh-service-check new my-plugin --kind ui --description "Shows X in the composer dock"
 ```
 
 `--kind` decides what gets generated:
@@ -33,14 +33,14 @@ Then install the directory in DeepSeek Harness through **Plugins** > **Add plugi
 ## Check before installing
 
 ```sh
-dsh-plugin-kit doctor my-plugin
+dsh-service-check doctor my-plugin
 ```
 
 Exit code is `0` when every bundle passes, `1` when any bundle has an error, `2` when no bundle
 was found. That makes it usable directly as a CI step:
 
 ```yaml
-- run: dsh-plugin-kit doctor --quiet .   # fails the job on errors
+- run: dsh-service-check doctor --quiet .   # fails the job on errors
 ```
 
 ## Read the report
@@ -63,13 +63,13 @@ my-plugin
 repository holding several plugins needs one command:
 
 ```sh
-dsh-plugin-kit doctor packages/
+dsh-service-check doctor packages/
 ```
 
 ## Use it from code
 
 ```js
-import { checkBundle, findBundles, parseYaml } from 'dsh-plugin-kit'
+import { checkBundle, findBundles, parseYaml } from 'dsh-service-check'
 
 for (const { dir } of await findBundles('.')) {
   const result = await checkBundle(dir, { parseYaml })

@@ -11,7 +11,7 @@ import { parseYaml } from '../src/yaml.js'
 const io = { parseYaml }
 
 async function withTemp(fn) {
-  const dir = await mkdtemp(join(tmpdir(), 'dshpk-svc-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsc-svc-'))
   try {
     return await fn(dir)
   } finally {

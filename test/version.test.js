@@ -7,7 +7,7 @@ import { detectDshVersion, compareCatalog, compareVersions, parseVersion } from 
 import { loadCatalog } from '../src/services.js'
 
 async function withTemp(fn) {
-  const dir = await mkdtemp(join(tmpdir(), 'dshpk-ver-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsc-ver-'))
   try {
     return await fn(dir)
   } finally {

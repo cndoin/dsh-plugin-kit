@@ -1,12 +1,12 @@
 # status-pill
 
-A DeepSeek Harness plugin created by dsh-plugin-kit.
+A DeepSeek Harness plugin created by dsh-service-check.
 
 ## Install
 
 Install this directory in DeepSeek Harness through **Plugins** > **Add plugin**, or use
-`dsh-plugin-kit`'s own checker first:
+`dsh-service-check`'s own checker first:
 
 ```
-npx dsh-plugin-kit doctor .
+npx dsh-service-check doctor .
 ```

@@ -1,6 +1,6 @@
 # Check every DSH plugin bundle in the repository.
 #
-# `dsh-plugin-kit` is not on npm, so this workflow checks the action out first
+# `dsh-service-check` is not on npm, so this workflow checks the action out first
 # and points the action at that checkout. If you fork this repository, the
 # `uses:` line keeps working because it resolves relative to your own tree.
 

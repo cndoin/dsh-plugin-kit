@@ -1,6 +1,6 @@
 # 待办与阻塞
 
-这份文件记录 `dsh-plugin-kit` 目前做不到的事，以及为什么。写给下一个接手的人（也包括三个月后的我自己）。
+这份文件记录 `dsh-service-check` 目前做不到的事，以及为什么。写给下一个接手的人（也包括三个月后的我自己）。
 
 ## 阻塞：Galaxy Brain 成就
 
@@ -65,7 +65,7 @@ meaning that data access to third-parties is limited.
 - **squash 合并会吞掉 co-author trailer**。用 `?merge_method=squash` 合并后，GitHub 生成的提交信息里 `Co-authored-by:` 消失。已验证。
 - **merge commit 可以保留 trailer**。本地 `git merge --no-ff` 带 trailer 后推上去，提交信息完整保留。已验证（提交 `428b63a`）。
 
-但成就仍未解锁。原因：`Co-authored-by` 指向的必须是一个**真实存在的 GitHub 账号**。我试过 `dsh-plugin-kit@users.noreply.github.com` 这种不存在的地址，不计入。
+但成就仍未解锁。原因：`Co-authored-by` 指向的必须是一个**真实存在的 GitHub 账号**。我试过 `dsh-service-check@users.noreply.github.com` 这种不存在的地址，不计入。
 
 **不会做的事**：注册小号来给自己刷 co-author。这和刷星是同一类行为，会触发 GitHub 的滥用检测。
 
@@ -75,7 +75,7 @@ meaning that data access to third-parties is limited.
 
 **目标**：16 个人给同一个仓库点星。
 
-**当前状态**：`dsh-plugin-kit` 目前 0 星。
+**当前状态**：`dsh-service-check` 目前 0 星。
 
 这是唯一一个**做产品能直接影响**的成就，但星标本质上不可控。能做的只有把东西做好、把文案写对、推到会看的人面前。`docs/PROMOTION.md` 里有三个平台的现成文案。
 

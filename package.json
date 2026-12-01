@@ -1,11 +1,11 @@
 {
-  "name": "dsh-plugin-kit",
-  "version": "0.8.0",
-  "description": "Scaffold and validate DeepSeek Harness (DSH) plugins. One command, zero dependencies.",
+  "name": "dsh-service-check",
+  "version": "0.9.0",
+  "description": "Check that a DeepSeek Harness plugin injects real Host Services and calls real methods, and scaffold one that does.",
   "type": "module",
   "bin": {
-    "dsh-plugin-kit": "./bin/dsh-plugin-kit.js",
-    "dshpk": "./bin/dsh-plugin-kit.js"
+    "dsh-service-check": "./bin/dsh-service-check.js",
+    "dsc": "./bin/dsh-service-check.js"
   },
   "exports": {
     ".": "./src/index.js",
@@ -28,7 +28,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "lint:self": "node bin/dsh-plugin-kit.js doctor test/fixtures"
+    "lint:self": "node bin/dsh-service-check.js doctor test/fixtures"
   },
   "keywords": [
     "deepseek",
@@ -44,9 +44,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cndoin/dsh-plugin-kit.git"
+    "url": "git+https://github.com/cndoin/dsh-service-check.git"
   },
   "bugs": {
-    "url": "https://github.com/cndoin/dsh-plugin-kit/issues"
+    "url": "https://github.com/cndoin/dsh-service-check/issues"
   }
 }

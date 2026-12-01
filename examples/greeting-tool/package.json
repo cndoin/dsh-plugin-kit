@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A DeepSeek Harness plugin created by dsh-plugin-kit.",
+  "description": "A DeepSeek Harness plugin created by dsh-service-check.",
   "exports": {
     ".": "./index.js",
     "./locale/*.json": "./locale/*.json",

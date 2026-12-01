@@ -55,15 +55,15 @@ export function formatReport(result, { color = useColor() } = {}) {
   return lines.join('\n')
 }
 
-const HELP = `dsh-plugin-kit \u2014 scaffold and validate DeepSeek Harness plugins
+const HELP = `dsh-service-check \u2014 scaffold and validate DeepSeek Harness plugins
 
 Usage
-  dsh-plugin-kit new <dir> [--kind host|tool|ui] [--template <name>] [--name <pkg>] [--description <text>] [--force]
-  dsh-plugin-kit init [dir]            Which Services does this package probably need?
-  dsh-plugin-kit services [query]      Browse the Host Service catalog
-  dsh-plugin-kit doctor [dir] [--json] [--quiet] [--fix]
-  dsh-plugin-kit templates
-  dsh-plugin-kit kinds
+  dsh-service-check new <dir> [--kind host|tool|ui] [--template <name>] [--name <pkg>] [--description <text>] [--force]
+  dsh-service-check init [dir]            Which Services does this package probably need?
+  dsh-service-check services [query]      Browse the Host Service catalog
+  dsh-service-check doctor [dir] [--json] [--quiet] [--fix]
+  dsh-service-check templates
+  dsh-service-check kinds
 
 Options
   --kind        Plugin kind. ${Object.entries(PLUGIN_KINDS).map(([k, v]) => `${k} (${v.label})`).join('; ')}
@@ -160,7 +160,7 @@ export async function main(argv) {
       const suffix = result.template ? ` from template "${result.template}"` : ''
       process.stdout.write(`Created ${result.name} (${result.kind}) in ${result.dir}${suffix}\n`)
       for (const file of result.written) process.stdout.write(`  ${file}\n`)
-      process.stdout.write(`\nNext: dsh-plugin-kit doctor ${target}\n`)
+      process.stdout.write(`\nNext: dsh-service-check doctor ${target}\n`)
       return 0
     } catch (error) {
       process.stderr.write(`error: ${error.message}\n`)
@@ -174,7 +174,7 @@ export async function main(argv) {
     if (!existsSync(manifestPath)) {
       process.stderr.write(
         `No package.json in ${target}.\n` +
-          'Use `dsh-plugin-kit new <dir>` to create a bundle, or `init` inside an existing package.\n',
+          'Use `dsh-service-check new <dir>` to create a bundle, or `init` inside an existing package.\n',
       )
       return 2
     }
@@ -210,7 +210,7 @@ export async function main(argv) {
 
     if (suggestions.length === 0) {
       process.stdout.write('No obvious Service matches in the name or description.\n')
-      process.stdout.write(`Browse all ${catalog.services.length} with: dsh-plugin-kit services\n`)
+      process.stdout.write(`Browse all ${catalog.services.length} with: dsh-service-check services\n`)
       return 0
     }
 

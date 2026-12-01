@@ -1,15 +1,25 @@
-# dsh-plugin-kit
+# dsh-service-check
 
 [![Node](https://img.shields.io/badge/node-%3E%3D20-3c873a?style=flat-square)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen?style=flat-square)](package.json)
 
-Scaffold and validate [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plugins.
+Scaffold and validate [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plugins,
+and check that the Services a plugin injects actually exist.
 
 DSH has no official plugin marketplace, and community plugin sources disagree on metadata. That
 makes the boring parts expensive: what exactly goes in `package.json`, which Loader operations a
-patch may contain, what makes Plugin Manager show a title instead of a package name. `dsh-plugin-kit`
+patch may contain, what makes Plugin Manager show a title instead of a package name. `dsh-service-check`
 generates a bundle that already satisfies those rules, then checks the result before you install it.
+
+The part nothing else does: a plugin that declares `export const inject = ['tools']` and then calls
+`ctx.tools.registr()` loads cleanly and fails at the call site. This tool checks both the injected
+name and the method against a catalog captured from a running Harness, so the typo surfaces here
+instead of in production.
+
+> **Renamed from `dsh-plugin-kit`.** That name is already used by two unrelated projects — an npm
+> package by another maintainer, and a GitHub repository that has since moved to `dsh-scaffold`.
+> The old URL redirects. See [docs/NAME-HISTORY.md](docs/NAME-HISTORY.md).
 
 Zero dependencies. Node 20+. Nothing to build.
 
@@ -21,27 +31,27 @@ surface as a package name where a title belongs. Both are cheap to check and ann
 
 ## Install
 
-> **Not on npm.** `npx dsh-plugin-kit` installs a different package that happens to share this
+> **Not on npm.** `npx dsh-service-check` installs a different package that happens to share this
 > name — see [docs/BLOCKED-npm-name.md](docs/BLOCKED-npm-name.md). Clone and run it directly
 > until that is resolved.
 
 ```sh
-git clone https://github.com/cndoin/dsh-plugin-kit
-cd dsh-plugin-kit
-node bin/dsh-plugin-kit.js doctor ../my-plugin
+git clone https://github.com/cndoin/dsh-service-check
+cd dsh-service-check
+node bin/dsh-service-check.js doctor ../my-plugin
 ```
 
-To call it as `dsh-plugin-kit` anywhere, link it once:
+To call it as `dsh-service-check` anywhere, link it once:
 
 ```sh
-cd dsh-plugin-kit && npm link     # provides the dsh-plugin-kit and dshpk commands
+cd dsh-service-check && npm link     # provides the dsh-service-check and dsc commands
 ```
 
 Zero dependencies, so `npm install` is a no-op; there is nothing to build.
 
 ## Commands
 
-### `dsh-plugin-kit new <dir>`
+### `dsh-service-check new <dir>`
 
 Generates a bundle whose patch, manifest, locale file and icon already match what DSH reads.
 
@@ -67,8 +77,8 @@ Generates a bundle whose patch, manifest, locale file and icon already match wha
 | `decoration` | ui | A small element rendered into the composer dock. |
 
 ```sh
-dsh-plugin-kit new my-theme --template theme --name my-theme
-dsh-plugin-kit doctor my-theme
+dsh-service-check new my-theme --template theme --name my-theme
+dsh-service-check doctor my-theme
 ```
 
 The generated tree:
@@ -85,13 +95,13 @@ my-plugin/
 └── LICENSE
 ```
 
-### `dsh-plugin-kit doctor [dir]`
+### `dsh-service-check doctor [dir]`
 
 Walks `dir` (default `.`), finds every package that declares `dsh.bundle`, and reports problems.
 Exits non-zero when any bundle has an error, so it works as a CI gate.
 
 ```
-$ dsh-plugin-kit doctor .
+$ dsh-service-check doctor .
 
 Bad_Bundle
   ✖ manifest/type  package.json must declare "type": "module"
@@ -109,11 +119,11 @@ Bad_Bundle
 | `--json` | Machine-readable report, for CI and editors. |
 | `--quiet` | Print nothing; rely on the exit code. |
 
-### `dsh-plugin-kit templates`
+### `dsh-service-check templates`
 
 Lists the available templates with the kind each one produces.
 
-### `dsh-plugin-kit doctor [dir] --fix`
+### `dsh-service-check doctor [dir] --fix`
 
 Repairs the mechanical problems, then re-reports. The rule it follows: **touch declarations,
 never logic.** A fix may add a missing manifest field, fill in display metadata, or drop a
@@ -121,7 +131,7 @@ never logic.** A fix may add a missing manifest field, fill in display metadata,
 change what actually loads — those come back as `manual` with the reason.
 
 ```
-$ dsh-plugin-kit doctor ./my-plugin --fix
+$ dsh-service-check doctor ./my-plugin --fix
 my-plugin
   fixed  package.json: set "type": "module"
   fixed  package.json: added exports["./locale/*.json"]
@@ -146,15 +156,15 @@ makes a broken `meta.detail` reachable. It stops after five passes.
 | `meta/detail-missing` | removes a `meta.detail` that points at a missing file |
 | `meta/detail-escape` | removes a `meta.detail` that points outside the package |
 
-### `dsh-plugin-kit init [dir]`
+### `dsh-service-check init [dir]`
 
 Answers "which Services does this package need?" from the catalog, before you write a line of
 `apply`. It reads the package name and description, matches them against the 109 Host Services,
 and prints the `inject` line plus a sketch of the first recorded method for each match.
 
 ```
-$ dsh-plugin-kit init .
-dsh-plugin-kit in /repo/dsh-plugin-kit
+$ dsh-service-check init .
+dsh-service-check in /repo/dsh-service-check
   catalog: 109 Host Services captured from DSH 0.2.1-rc.5 on 2026-12-01
   installed: 0.2.1-rc.5 (from ~/.dsh/profiles/desktop/node_modules/@deepseek-ai/dsh-brand)
 
@@ -173,15 +183,15 @@ It is a hint generator, not an oracle. Every suggestion states why it matched, a
 use method names recorded in the catalog rather than invented ones. When nothing matches it says
 so instead of padding the list.
 
-### `dsh-plugin-kit services [query]`
+### `dsh-service-check services [query]`
 
 Browses the catalog. No argument lists all 109 with their descriptions and method names; a
 positional argument filters by Service name or description.
 
 ```sh
-dsh-plugin-kit services          # everything
-dsh-plugin-kit services tool     # 6 matches
-dsh-plugin-kit services --json   # machine readable
+dsh-service-check services          # everything
+dsh-service-check services tool     # 6 matches
+dsh-service-check services --json   # machine readable
 ```
 
 ## Use it in CI
@@ -194,9 +204,9 @@ before anyone installs it. Because this project is not on npm, check the action 
 - uses: actions/checkout@v4
 - uses: actions/checkout@v4
   with:
-    repository: cndoin/dsh-plugin-kit
-    path: .dsh-plugin-kit
-- uses: ./.dsh-plugin-kit/action
+    repository: cndoin/dsh-service-check
+    path: .dsh-service-check
+- uses: ./.dsh-service-check/action
   with:
     path: .
 ```
@@ -269,7 +279,7 @@ says it could not determine a version rather than assuming the catalog is right.
 ## Using it as a library
 
 ```js
-import { checkBundle, findBundles, parseYaml, scaffold } from 'dsh-plugin-kit'
+import { checkBundle, findBundles, parseYaml, scaffold } from 'dsh-service-check'
 
 for (const { dir } of await findBundles('.')) {
   const result = await checkBundle(dir, { parseYaml })

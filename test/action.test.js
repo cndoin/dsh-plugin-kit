@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const actionEntry = join(here, '..', 'action', 'index.js')
 
 async function withTemp(fn) {
-  const dir = await mkdtemp(join(tmpdir(), 'dshpk-action-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsc-action-'))
   try {
     return await fn(dir)
   } finally {

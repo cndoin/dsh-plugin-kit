@@ -34,8 +34,8 @@ test('the bundle patch is valid YAML that inserts one row', async () => {
   assert.ok(Array.isArray(doc))
   const insert = doc[0]?.insert
   assert.ok(Array.isArray(insert) && insert.length === 1)
-  assert.equal(insert[0].id, 'dsh-plugin-kit-plugin')
-  assert.equal(insert[0].name, 'dsh-plugin-kit-plugin')
+  assert.equal(insert[0].id, 'dsh-service-check-plugin')
+  assert.equal(insert[0].name, 'dsh-service-check-plugin')
 })
 
 test('the vendored sources are byte-identical to src/', async () => {

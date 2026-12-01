@@ -1,11 +1,11 @@
 /**
- * DSH bundle half of dsh-plugin-kit.
+ * DSH bundle half of dsh-service-check.
  *
  * The CLI in `src/` is for a person at a terminal. This bundle exposes the same
  * checks as an agent tool, so a model can validate a plugin it is writing
  * before the author ever runs anything.
  *
- * It is deliberately a separate package (`dsh-plugin-kit-plugin`) because a DSH
+ * It is deliberately a separate package (`dsh-service-check-plugin`) because a DSH
  * bundle must declare `dsh.bundle`, and the CLI package deliberately does not:
  * adding that field to the CLI would make it look installable via
  * `dsh plugin add`, which it is not — it is invoked, not mounted.

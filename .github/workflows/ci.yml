@@ -19,5 +19,5 @@ jobs:
       - run: node --test
       - name: Doctor on a generated bundle
         run: |
-          node bin/dsh-plugin-kit.js new /tmp/sample --name sample-bundle
-          node bin/dsh-plugin-kit.js doctor /tmp/sample
+          node bin/dsh-service-check.js new /tmp/sample --name sample-bundle
+          node bin/dsh-service-check.js doctor /tmp/sample
