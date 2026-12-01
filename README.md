@@ -106,6 +106,39 @@ Bad_Bundle
 
 Lists the available templates with the kind each one produces.
 
+### `dsh-plugin-kit doctor [dir] --fix`
+
+Repairs the mechanical problems, then re-reports. The rule it follows: **touch declarations,
+never logic.** A fix may add a missing manifest field, fill in display metadata, or drop a
+`meta.detail` that points nowhere. It will not edit a plugin entry module or a patch, because both
+change what actually loads — those come back as `manual` with the reason.
+
+```
+$ dsh-plugin-kit doctor ./my-plugin --fix
+my-plugin
+  fixed  package.json: set "type": "module"
+  fixed  package.json: added exports["./locale/*.json"]
+  fixed  icon.svg: wrote a placeholder icon
+  fixed  locale/en.json: set meta.title to "My plugin"
+  manual index.js: Service usage needs a source edit, so it is left to the author
+
+✔ my-plugin: no problems found
+```
+
+It iterates, because repairing one problem can expose the next: adding the locale export is what
+makes a broken `meta.detail` reachable. It stops after five passes.
+
+| Fixable rule | What the fix does |
+| --- | --- |
+| `manifest/type` | adds `"type": "module"` |
+| `meta/locale-export` | exports `./locale/*.json` |
+| `meta/locale-en` | creates `locale/en.json` |
+| `meta/title` | fills `meta.title` from the package name |
+| `meta/description` | fills `meta.description` from the package description |
+| `meta/icon` | exports `./icon` and writes a placeholder icon |
+| `meta/detail-missing` | removes a `meta.detail` that points at a missing file |
+| `meta/detail-escape` | removes a `meta.detail` that points outside the package |
+
 ## What it checks
 
 **Errors** — DSH cannot load the bundle as written.
