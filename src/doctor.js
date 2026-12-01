@@ -11,6 +11,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
+import { checkServices, loadCatalog, resolveEntryModule } from './services.js'
 
 export const SEVERITY = { error: 'error', warn: 'warn', info: 'info' }
 
@@ -306,6 +307,29 @@ export async function checkBundle(dir, io) {
     if (!manifest.exports?.['./icon'] && !manifest.icon) {
       diagnostics.push(
         diagnostic(SEVERITY.warn, 'meta/icon', 'no icon is exported', 'Plugin Manager falls back to generic artwork.'),
+      )
+    }
+  }
+
+  // --- Service usage against the bundled catalog -------------------------
+  const entry = resolveEntryModule(dir, manifest)
+  if (entry) {
+    try {
+      const source = await readFile(entry, 'utf8')
+      let catalog = null
+      try {
+        catalog = await loadCatalog()
+      } catch (error) {
+        diagnostics.push(
+          diagnostic(SEVERITY.info, 'service/catalog', `Host Service catalog unavailable: ${error.message}`),
+        )
+      }
+      if (catalog) {
+        for (const item of checkServices(source, catalog)) diagnostics.push(item)
+      }
+    } catch (error) {
+      diagnostics.push(
+        diagnostic(SEVERITY.info, 'service/read', `could not read the entry module: ${error.message}`),
       )
     }
   }

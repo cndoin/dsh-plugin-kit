@@ -5,6 +5,8 @@
  * and the Harness owns the process. Nothing here connects until the row is
  * configured, so an unconfigured install is inert rather than failing.
  */
+export const inject = ['commands']
+
 export const Config = {
   type: 'object',
   properties: {
