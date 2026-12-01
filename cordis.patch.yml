@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-service-check
+      name: 'dsh-service-check'

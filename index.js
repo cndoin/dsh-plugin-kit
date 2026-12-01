@@ -1,0 +1,148 @@
+/**
+ * DeepSeek Harness bundle entry.
+ *
+ * The package has two halves and they are deliberately separate:
+ *
+ * - the CLI (`bin/`, `src/`) is invoked, never mounted, which is why the `dsh`
+ *   field lives here and in `plugin/` rather than on the CLI alone;
+ * - this module is the bundle, registered by `cordis.patch.yml`.
+ *
+ * It registers the same four tools as the standalone `plugin/` package, but
+ * reads its implementation directly from `src/` instead of a vendored copy.
+ * `plugin/` exists so the checker can be installed without the CLI as well.
+ */
+
+import { checkBundle, findBundles, explainNoBundle, SEVERITY } from './src/doctor.js'
+import { loadCatalog, suggestServices, sketchFor } from './src/services.js'
+import { detectDshVersion, compareCatalog } from './src/version.js'
+
+export const name = 'dsh-service-check'
+
+export const inject = ['tools']
+
+function text(value) {
+  return { content: [{ type: 'text', text: value }] }
+}
+
+export async function apply(ctx) {
+  // loadCatalog is async: it reads the captured JSON once and caches the result.
+  // Awaiting it here means a missing or malformed catalog fails at activation
+  // rather than inside the first tool call, which is where a plugin author would
+  // otherwise have to go looking for it.
+  const catalog = await loadCatalog()
+
+  ctx.tools.register({
+    name: 'dsh_plugin_check',
+    description:
+      'Check a DeepSeek Harness plugin bundle: manifest shape, cordis.patch.yml, locale and icon metadata, ' +
+      'and whether the Services it injects actually exist on this Host.',
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Directory to check. Defaults to the current working directory.' },
+      },
+    },
+    async execute({ path }) {
+      const root = path ?? process.cwd()
+      const bundles = findBundles(root)
+      if (bundles.length === 0) return text(explainNoBundle(root))
+
+      const reports = bundles.map((dir) => checkBundle(dir))
+      const errors = reports.reduce(
+        (n, r) => n + r.issues.filter((i) => i.severity === SEVERITY.error).length,
+        0,
+      )
+      const warnings = reports.reduce(
+        (n, r) => n + r.issues.filter((i) => i.severity === SEVERITY.warn).length,
+        0,
+      )
+
+      const lines = [`${reports.length} bundle(s): ${errors} error(s), ${warnings} warning(s)`]
+      for (const report of reports) {
+        lines.push('', report.name)
+        if (report.issues.length === 0) lines.push('  clean')
+        for (const issue of report.issues) {
+          lines.push(`  ${issue.severity === SEVERITY.error ? 'x' : '!'} ${issue.rule}  ${issue.message}`)
+        }
+      }
+      return text(lines.join('\n'))
+    },
+  })
+
+  ctx.tools.register({
+    name: 'dsh_service_lookup',
+    description: 'Look up DeepSeek Harness Host Services and their method names in the captured catalog.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Case-insensitive substring of a Service key or a method name.' },
+      },
+    },
+    async execute({ query }) {
+      const needle = query ? String(query).toLowerCase() : null
+      const matches = catalog.services.filter((svc) => {
+        if (!needle) return true
+        if (svc.key.toLowerCase().includes(needle)) return true
+        return svc.methods.some((m) => m.toLowerCase().includes(needle))
+      })
+      if (matches.length === 0) return text(`No Service matches "${query}".`)
+
+      const lines = []
+      for (const svc of matches) {
+        lines.push(`${svc.key} — ${svc.description ?? ''}`)
+        for (const method of svc.methods) lines.push(`  ${method}`)
+      }
+      lines.push('', `Catalog captured from DSH ${catalog.dshVersion} on ${catalog.capturedAt}.`)
+      return text(lines.join('\n'))
+    },
+  })
+
+  ctx.tools.register({
+    name: 'dsh_inject_suggest',
+    description:
+      'Given a draft plugin manifest, suggest which Host Services it probably uses and sketch the ' +
+      'ctx.<service>.<method>() calls that would pass validation.',
+    parameters: {
+      type: 'object',
+      properties: {
+        manifest: { type: 'string', description: 'The plugin package.json contents as a JSON string.' },
+      },
+      required: ['manifest'],
+    },
+    async execute({ manifest }) {
+      let parsed
+      try {
+        parsed = JSON.parse(manifest)
+      } catch (error) {
+        return text(`Not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
+      }
+      const keys = suggestServices(parsed, catalog)
+      if (keys.length === 0) return text('No Service suggestions for this manifest.')
+
+      const lines = [`${keys.length} Service(s) suggested:`]
+      for (const key of keys) {
+        lines.push('', key)
+        lines.push(sketchFor([key], catalog))
+      }
+      return text(lines.join('\n'))
+    },
+  })
+
+  ctx.tools.register({
+    name: 'dsh_catalog_status',
+    description: 'Report the Service catalog this bundle carries and whether the running Host matches it.',
+    parameters: { type: 'object', properties: {} },
+    async execute() {
+      const installed = detectDshVersion(process.env)
+      const verdict = compareCatalog(installed, catalog.dshVersion)
+      return text(
+        [
+          `catalog: ${catalog.services.length} Services from DSH ${catalog.dshVersion ?? 'unknown'} (${catalog.capturedAt})`,
+          `installed: ${installed}`,
+          `verdict: ${verdict.state}`,
+          verdict.message,
+        ].join('\n'),
+      )
+    },
+  })
+}

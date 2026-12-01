@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Service Check",
+    "description": "Validate a DSH plugin's injected Services and method calls against a catalog captured from a running Host."
+  }
+}
