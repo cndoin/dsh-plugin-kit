@@ -260,6 +260,27 @@ is still ok.
 
 `--limit N` bounds the work, `--json` prints the full result set.
 
+There is also `action-link/`, which runs the link check on a schedule. It is a separate action
+because the two have different failure semantics: a bundle that fails validation is the author's
+bug, while a dead link in a curated list is rot the maintainer did not cause. Sharing one action
+would force one exit-code policy on both.
+
+```yaml
+- uses: actions/checkout@v4
+- uses: actions/checkout@v4
+  with:
+    repository: cndoin/dsh-service-check
+    path: .dsh-service-check
+- uses: ./.dsh-service-check/action-link
+  with:
+    path: README.md
+    fail-on-dead: 'true'
+```
+
+It writes a per-file summary table, annotates each dead or archived link on the diff, and exposes
+`dead`, `archived` and `unknown` as outputs. `unknown` covers rate limits and transport failures
+and never fails the job — a throttled run must not be reported as a broken list.
+
 ## What it checks
 
 **Errors** — DSH cannot load the bundle as written.

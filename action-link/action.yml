@@ -1,0 +1,37 @@
+name: 'DSH Link Check'
+description: 'Check that the github.com/owner/repo links in a curated markdown list still resolve, and report deleted or archived entries.'
+author: 'cndoin'
+
+branding:
+  icon: 'link'
+  color: 'purple'
+
+inputs:
+  path:
+    description: 'Markdown file(s) to check. Supports comma-separated paths.'
+    required: false
+    default: 'README.md'
+  limit:
+    description: 'Maximum links to check per file. Empty means every link.'
+    required: false
+    default: ''
+  fail-on-dead:
+    description: 'Fail the job when a link no longer resolves. Archived entries never fail it.'
+    required: false
+    default: 'true'
+  token:
+    description: 'Token used for the API calls, which only raises the rate limit. Defaults to the job token.'
+    required: false
+    default: '${{ github.token }}'
+
+outputs:
+  dead:
+    description: 'Number of links that return 404 or 451.'
+  archived:
+    description: 'Number of links whose repository is archived.'
+  unknown:
+    description: 'Number of links that could not be checked (rate limit or transport).'
+
+runs:
+  using: 'node20'
+  main: 'index.js'
