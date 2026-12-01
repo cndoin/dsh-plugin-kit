@@ -19,13 +19,44 @@ async function walk(dir, base = dir) {
   return out
 }
 
-test('the bundle is a separate package that declares dsh.bundle', async () => {
+test('both packages declare the bundle they ship, and they stay separate', async () => {
   const manifest = JSON.parse(await readFile(join(bundleDir, 'package.json'), 'utf8'))
   assert.equal(manifest.type, 'module')
   assert.ok(manifest.dsh?.bundle?.patch, 'a bundle must declare dsh.bundle.patch')
-  // The CLI package must NOT claim to be installable.
-  const cli = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  assert.equal(cli.dsh, undefined, 'the CLI is invoked, not mounted; dsh.bundle would be a false claim')
+
+  // The root package ships a bundle too, so it now declares one. The earlier
+  // form of this test asserted the opposite, on the reasoning that the CLI is
+  // invoked rather than mounted. That reasoning held while the root had no
+  // entry module; now that it has one, refusing to declare it would be the
+  // false claim. What still has to hold is that the two packages remain
+  // distinct, resolvable, and do not shadow each other.
+  const rootManifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  assert.equal(rootManifest.dsh?.bundle?.patch, './cordis.patch.yml')
+  assert.notEqual(
+    rootManifest.name,
+    manifest.name,
+    'the root bundle and the standalone plugin must keep distinct package names',
+  )
+  // Both packages name their patch `./cordis.patch.yml`, because the path is
+  // relative to each package root. What must differ is the file it resolves to,
+  // so compare the resolved paths rather than the strings.
+  const { existsSync } = await import('node:fs')
+  const rootPatch = join(root, rootManifest.dsh.bundle.patch)
+  const pluginPatch = join(bundleDir, manifest.dsh.bundle.patch)
+  assert.ok(existsSync(rootPatch), `the root patch ${rootPatch} must exist`)
+  assert.ok(existsSync(pluginPatch), `the plugin patch ${pluginPatch} must exist`)
+  assert.notEqual(rootPatch, pluginPatch, 'each package patches from its own file')
+  // Same relative-path trap as the patch: both entries are `./index.js` under
+  // their own package root. Compare where they resolve, not the strings.
+  const rootEntry = join(root, rootManifest.exports['.'])
+  const pluginEntry = join(bundleDir, manifest.exports['.'])
+  assert.ok(existsSync(rootEntry), `the root entry ${rootEntry} must exist`)
+  assert.ok(existsSync(pluginEntry), `the plugin entry ${pluginEntry} must exist`)
+  assert.notEqual(rootEntry, pluginEntry, 'each package has its own entry, so installing both does not shadow one')
+
+  // The CLI's library surface must still be reachable under its own subpath,
+  // because the bundle entry and the library are not the same module.
+  assert.equal(rootManifest.exports['./lib'], './src/index.js')
 })
 
 test('the bundle patch is valid YAML that inserts one row', async () => {

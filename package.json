@@ -1,6 +1,6 @@
 {
   "name": "dsh-service-check",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Check that a DeepSeek Harness plugin injects real Host Services and calls real methods, and that a curated list's repository links still resolve.",
   "type": "module",
   "bin": {
@@ -8,22 +8,34 @@
     "dsc": "./bin/dsh-service-check.js"
   },
   "exports": {
-    ".": "./src/index.js",
+    ".": "./index.js",
+    "./lib": "./src/index.js",
     "./doctor": "./src/doctor.js",
     "./yaml": "./src/yaml.js",
     "./scaffold": "./src/scaffold.js",
     "./templates": "./src/templates/index.js",
-    "./services": "./src/services.js"
+    "./services": "./src/services.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
+    "index.js",
+    "cordis.patch.yml",
     "bin",
     "src",
     "action",
+    "action-link",
     "scripts",
+    "icon.svg",
+    "locale",
     "README.md",
-    "LICENSE",
-    "action-link"
+    "LICENSE"
   ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
   "engines": {
     "node": ">=20"
   },
