@@ -1,7 +1,7 @@
 {
   "name": "dsh-service-check",
-  "version": "0.10.0",
-  "description": "Check that a DeepSeek Harness plugin injects real Host Services and calls real methods, and scaffold one that does.",
+  "version": "0.11.0",
+  "description": "Check that a DeepSeek Harness plugin injects real Host Services and calls real methods, and that a curated list's repository links still resolve.",
   "type": "module",
   "bin": {
     "dsh-service-check": "./bin/dsh-service-check.js",

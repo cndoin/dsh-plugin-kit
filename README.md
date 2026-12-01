@@ -220,6 +220,46 @@ and `warnings` as outputs:
 | `fail-on-warning` | `false` | Treat warnings as failures too |
 | `json` | `false` | Also print the machine-readable report |
 
+### `dsh-service-check links <file.md>`
+
+Checks the `github.com/owner/repo` links in a curated list and reports which ones no
+longer work. Written after finding 24 dead entries across five DSH awesome-lists, none
+of which re-check the entries already in them.
+
+```
+$ dsh-service-check links README.md
+README.md
+  354 repository link(s), 354 checked in 41.2s
+
+Dead (8):
+  ✖ Degurechaff57/dsh-openapi  HTTP 404
+  ✖ JasonJin2006/dsh-sound-effects-plugin  HTTP 404
+  ...
+
+Archived (10):
+  ! Qintsg/dsh-safe-delete
+  ...
+
+Suggested annotations:
+  Degurechaff57/dsh-openapi  （仓库已删除，链接失效）
+  Qintsg/dsh-safe-delete  （已归档）
+```
+
+The classification is the HTTP status, not a guess:
+
+| Status | Reported as |
+| --- | --- |
+| 200, not archived | ok |
+| 200, `archived: true` | archived |
+| 404 / 451 | dead — fails the run |
+| 403 / 429, or a transport error | **unknown** — never counted as broken |
+
+That last row matters: a rate-limited check must not tell a maintainer their list
+is broken. A repository that redirects to a different slug is reported as moved, but
+is still ok.
+
+`--limit N` bounds the work, `--json` prints the full result set.
+
 ## What it checks
 
 **Errors** — DSH cannot load the bundle as written.
