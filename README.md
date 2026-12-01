@@ -377,7 +377,7 @@ says it could not determine a version rather than assuming the catalog is right.
 ## Using it as a library
 
 ```js
-import { checkBundle, findBundles, parseYaml, scaffold } from 'dsh-service-check'
+import { checkBundle, findBundles, parseYaml, scaffold } from 'dsh-service-check/lib'
 
 for (const { dir } of await findBundles('.')) {
   const result = await checkBundle(dir, { parseYaml })
