@@ -153,6 +153,10 @@ producing a half-parsed patch.
   the plugin running, or against `cordis_inspect_query` where your agent has it.
 - Slot ids other than `conversation.composer.dock` are not validated against a live page.
 
+See [docs/BLOCKERS.md](docs/BLOCKERS.md) for what this project has deliberately not solved yet and
+the reason for each. Ready-to-post copy for V2EX, r/DeepSeekHarness and Show HN lives in
+[docs/PROMOTION.md](docs/PROMOTION.md).
+
 ## License
 
 MIT
