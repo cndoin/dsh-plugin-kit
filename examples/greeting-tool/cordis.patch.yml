@@ -1,0 +1,3 @@
+- insert:
+    - id: greeting-tool
+      name: 'greeting-tool'
