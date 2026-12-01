@@ -1,0 +1,137 @@
+# dsh-plugin-kit
+
+[![Node](https://img.shields.io/badge/node-%3E%3D20-3c873a?style=flat-square)](https://nodejs.org)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen?style=flat-square)](package.json)
+
+Scaffold and validate [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plugins.
+
+DSH has no official plugin marketplace, and community plugin sources disagree on metadata. That
+makes the boring parts expensive: what exactly goes in `package.json`, which Loader operations a
+patch may contain, what makes Plugin Manager show a title instead of a package name. `dsh-plugin-kit`
+generates a bundle that already satisfies those rules, then checks the result before you install it.
+
+Zero dependencies. Node 20+. Nothing to build.
+
+## Why
+
+A DSH bundle is a package whose `package.json` declares `dsh.bundle.patch`, plus a Cordis YAML patch
+that inserts plugin rows. A misplaced key fails silently at install time, and metadata mistakes
+surface as a package name where a title belongs. Both are cheap to check and annoying to debug.
+
+## Install
+
+```sh
+npx dsh-plugin-kit new my-plugin --kind ui
+npx dsh-plugin-kit doctor my-plugin
+```
+
+Or install it once:
+
+```sh
+npm install -g dsh-plugin-kit
+```
+
+## Commands
+
+### `dsh-plugin-kit new <dir>`
+
+Generates a bundle whose patch, manifest, locale file and icon already match what DSH reads.
+
+| Flag | Meaning |
+| --- | --- |
+| `--kind host` | Host plugin. Registers Services or Event listeners. No browser half. |
+| `--kind tool` | Adds one callable agent tool, with a `Config` schema. |
+| `--kind ui` | Adds a client half that registers into the `conversation.composer.dock` Slot. |
+| `--name <pkg>` | Package name. Defaults to the directory name. |
+| `--description <text>` | Written to the manifest and to `meta.description`. |
+| `--force` | Write into a directory that already exists. |
+
+The generated tree:
+
+```
+my-plugin/
+├── package.json          dsh.bundle.patch + dsh.client (ui only)
+├── cordis.patch.yml      - insert: [{ id, name }]
+├── index.js              export function apply(ctx, config)
+├── client.js             ui only: window.__ModuleLoader__.load(...)
+├── locale/en.json        meta.title / meta.description
+├── icon.svg
+├── README.md
+└── LICENSE
+```
+
+### `dsh-plugin-kit doctor [dir]`
+
+Walks `dir` (default `.`), finds every package that declares `dsh.bundle`, and reports problems.
+Exits non-zero when any bundle has an error, so it works as a CI gate.
+
+```
+$ dsh-plugin-kit doctor .
+
+Bad_Bundle
+  ✖ manifest/type  package.json must declare "type": "module"
+      DSH loads plugins as ES modules; CommonJS is not supported.
+  ✖ row/name-shape  row name "./local-path", not a package specifier
+  ✖ row/id-duplicate  row id "bad-row" appears more than once
+  ⚠ manifest/name  name "Bad_Bundle" is not a conventional package name
+  ⚠ meta/locale-export  no "./locale/*.json" export
+
+  3 errors, 2 warnings
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--json` | Machine-readable report, for CI and editors. |
+| `--quiet` | Print nothing; rely on the exit code. |
+
+## What it checks
+
+**Errors** — DSH cannot load the bundle as written.
+
+- `package.json` is missing or is not valid JSON
+- no `name`, no `version`, or `type` other than `module`
+- `dsh.bundle.patch` is absent, or names a file that does not exist
+- the patch is not valid YAML, is not a sequence, or is malformed enough to abort composition
+- a row has no `id`, or two rows share one
+- a row has no `name`, or its `name` is a path rather than a package specifier
+- a row that points at this package does not resolve to a module exporting `apply` or a default class
+- `dsh.client` is declared without `exports["./client"]`, or that file is missing
+- `meta.detail` escapes the package, is missing, or exceeds 1 MiB
+- a locale file is not valid JSON
+
+**Warnings** — it loads, but not the way you expect.
+
+- unconventional package name
+- a patch that inserts no rows
+- no `./locale/*.json` export, or no `meta.title` / `meta.description`
+- no exported icon (Plugin Manager falls back to generic artwork)
+- a client half with no host row
+
+## Using it as a library
+
+```js
+import { checkBundle, findBundles, parseYaml, scaffold } from 'dsh-plugin-kit'
+
+for (const { dir } of await findBundles('.')) {
+  const result = await checkBundle(dir, { parseYaml })
+  console.log(result.name, result.ok)
+}
+```
+
+`parseYaml` understands the subset a bundle patch can contain, plus flow collections, block
+scalars and comments. Unsupported constructs raise `YamlError` with a line number instead of
+producing a half-parsed patch.
+
+## Limits
+
+- The YAML parser is a deliberate subset. Anchors, aliases, multi-document streams and `!!js`
+  tags are rejected with an explicit error rather than guessed at.
+- `doctor` checks structure and metadata. It does not activate the plugin, so it cannot tell you
+  whether a Service name you depend on exists in your installed DSH version. Confirm that with
+  the plugin running, or against `cordis_inspect_query` where your agent has it.
+- Slot ids other than `conversation.composer.dock` are not validated against a live page.
+
+## License
+
+MIT

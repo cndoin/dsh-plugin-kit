@@ -1,0 +1,48 @@
+{
+  "name": "dsh-plugin-kit",
+  "version": "0.1.0",
+  "description": "Scaffold and validate DeepSeek Harness (DSH) plugins. One command, zero dependencies.",
+  "type": "module",
+  "bin": {
+    "dsh-plugin-kit": "./bin/dsh-plugin-kit.js",
+    "dshpk": "./bin/dsh-plugin-kit.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./doctor": "./src/doctor.js",
+    "./yaml": "./src/yaml.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "lint:self": "node bin/dsh-plugin-kit.js doctor test/fixtures"
+  },
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "cordis",
+    "plugin",
+    "scaffold",
+    "linter",
+    "cli",
+    "agent"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cndoin/dsh-plugin-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cndoin/dsh-plugin-kit/issues"
+  }
+}

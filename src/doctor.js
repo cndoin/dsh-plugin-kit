@@ -1,0 +1,360 @@
+/**
+ * Rules that a DSH bundle must satisfy.
+ *
+ * Each rule returns diagnostics rather than throwing, so one run reports every
+ * problem in a package instead of stopping at the first one. Severities follow
+ * the usual linter convention: `error` means DSH will not load the bundle,
+ * `warn` means it loads but behaves worse than the author expects, `info` is a
+ * suggestion.
+ */
+
+import { readFile, readdir, stat } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { basename, dirname, join, resolve, sep } from 'node:path'
+
+export const SEVERITY = { error: 'error', warn: 'warn', info: 'info' }
+
+function diagnostic(severity, rule, message, hint) {
+  return hint ? { severity, rule, message, hint } : { severity, rule, message }
+}
+
+async function readJson(file) {
+  const text = await readFile(file, 'utf8')
+  return JSON.parse(text)
+}
+
+function isInside(parent, child) {
+  const rel = resolve(child).slice(resolve(parent).length)
+  return resolve(child).startsWith(resolve(parent)) && (rel === '' || rel.startsWith(sep))
+}
+
+/**
+ * Locate the package roots to inspect.
+ *
+ * A directory is a bundle when its package.json declares `dsh.bundle`. Walking
+ * a repository finds every bundle it contains, which is what a monorepo of
+ * plugins needs.
+ */
+export async function findBundles(root, depth = 0, out = []) {
+  if (depth > 6) return out
+  const manifestPath = join(root, 'package.json')
+  if (existsSync(manifestPath)) {
+    try {
+      const manifest = await readJson(manifestPath)
+      if (manifest?.dsh?.bundle) {
+        out.push({ dir: root, manifest })
+        return out
+      }
+    } catch {
+      // A broken manifest is reported by the rules once the bundle is chosen.
+    }
+  }
+  let entries
+  try {
+    entries = await readdir(root, { withFileTypes: true })
+  } catch {
+    return out
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist') continue
+    await findBundles(join(root, entry.name), depth + 1, out)
+  }
+  return out
+}
+
+/**
+ * Validate one bundle directory.
+ *
+ * @param {string} dir Absolute path of the package that owns `cordis.patch.yml`.
+ * @param {{ parseYaml: (source: string) => unknown }} io
+ * @returns {Promise<{dir: string, name: string|null, diagnostics: object[], summary: object}>}
+ */
+export async function checkBundle(dir, io) {
+  const diagnostics = []
+  const manifestPath = join(dir, 'package.json')
+
+  let manifest = null
+  try {
+    manifest = await readJson(manifestPath)
+  } catch (error) {
+    diagnostics.push(
+      diagnostic(
+        SEVERITY.error,
+        'manifest/read',
+        `package.json is missing or not valid JSON: ${error.message}`,
+        'A bundle is a package; DSH reads its manifest before anything else.',
+      ),
+    )
+    return finish(dir, null, diagnostics)
+  }
+
+  const name = typeof manifest.name === 'string' ? manifest.name : null
+
+  // --- manifest identity -------------------------------------------------
+  if (!name) {
+    diagnostics.push(
+      diagnostic(SEVERITY.error, 'manifest/name', 'package.json has no "name"', 'DSH resolves patch rows by package name.'),
+    )
+  } else if (!/^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/.test(name)) {
+    diagnostics.push(
+      diagnostic(SEVERITY.warn, 'manifest/name', `name "${name}" is not a conventional package name`, 'Use lowercase words separated by dashes.'),
+    )
+  }
+  if (!manifest.version) {
+    diagnostics.push(diagnostic(SEVERITY.error, 'manifest/version', 'package.json has no "version"'))
+  }
+  if (manifest.type !== 'module') {
+    diagnostics.push(
+      diagnostic(
+        SEVERITY.error,
+        'manifest/type',
+        'package.json must declare "type": "module"',
+        'DSH loads plugins as ES modules; CommonJS is not supported.',
+      ),
+    )
+  }
+
+  // --- bundle declaration ------------------------------------------------
+  const patchRel = manifest?.dsh?.bundle?.patch
+  if (!patchRel || typeof patchRel !== 'string') {
+    diagnostics.push(
+      diagnostic(
+        SEVERITY.error,
+        'bundle/patch',
+        'package.json does not declare dsh.bundle.patch',
+        'Without it DSH treats the package as an ordinary dependency, not a bundle.',
+      ),
+    )
+  }
+
+  // --- patch contents ----------------------------------------------------
+  const rows = []
+  if (patchRel) {
+    const patchPath = join(dir, patchRel)
+    if (!existsSync(patchPath)) {
+      diagnostics.push(
+        diagnostic(SEVERITY.error, 'bundle/patch-missing', `patch file "${patchRel}" does not exist`),
+      )
+    } else {
+      let parsed = null
+      try {
+        parsed = io.parseYaml(await readFile(patchPath, 'utf8'))
+      } catch (error) {
+        diagnostics.push(
+          diagnostic(
+            SEVERITY.error,
+            'bundle/patch-syntax',
+            `patch is not readable YAML: ${error.message}`,
+            'The DSH Loader parses this file strictly; a syntax error aborts the whole profile composition.',
+          ),
+        )
+      }
+      if (parsed !== null) {
+        if (!Array.isArray(parsed)) {
+          diagnostics.push(
+            diagnostic(
+              SEVERITY.error,
+              'bundle/patch-shape',
+              'patch must be a YAML sequence',
+              'Each item is one Loader operation, for example "- insert: [...]".',
+            ),
+          )
+        } else {
+          for (const [index, operation] of parsed.entries()) {
+            const keys = Object.keys(operation ?? {})
+            if (keys.length !== 1 || !['insert', 'override', 'remove'].includes(keys[0])) {
+              diagnostics.push(
+                diagnostic(
+                  SEVERITY.warn,
+                  'bundle/patch-operation',
+                  `operation ${index + 1} has keys [${keys.join(', ')}]; expected one of insert, override, remove`,
+                ),
+              )
+            }
+            const inserted = operation?.insert
+            if (Array.isArray(inserted)) {
+              for (const row of inserted) {
+                if (!row || typeof row !== 'object') {
+                  diagnostics.push(diagnostic(SEVERITY.error, 'bundle/patch-row', `inserted row is not a mapping`))
+                  continue
+                }
+                rows.push(row)
+              }
+            }
+          }
+          if (rows.length === 0) {
+            diagnostics.push(
+              diagnostic(SEVERITY.warn, 'bundle/patch-empty', 'patch inserts no plugin rows', 'The bundle will install but contribute nothing.'),
+            )
+          }
+        }
+      }
+    }
+  }
+
+  // --- rows --------------------------------------------------------------
+  const seenIds = new Set()
+  for (const row of rows) {
+    const id = row.id
+    const rowName = row.name
+    if (!id) {
+      diagnostics.push(diagnostic(SEVERITY.error, 'row/id', 'a patch row has no "id"', 'Row ids are how DSH overrides a plugin later.'))
+    } else if (seenIds.has(id)) {
+      diagnostics.push(diagnostic(SEVERITY.error, 'row/id-duplicate', `row id "${id}" appears more than once`))
+    } else {
+      seenIds.add(id)
+    }
+    if (!rowName) {
+      diagnostics.push(diagnostic(SEVERITY.error, 'row/name', `row "${id ?? '(unnamed)'}" has no "name"`))
+      continue
+    }
+    if (rowName === name) {
+      // Declared by this package: its entry point must exist and be ESM.
+      const target = await resolveEntry(dir, manifest, rowName)
+      if (target === null) {
+        diagnostics.push(
+          diagnostic(
+            SEVERITY.error,
+            'row/entry',
+            `row "${id}" points at this package but no entry module resolves`,
+            'Declare "exports" or "main" in package.json.',
+          ),
+        )
+      } else if (!target.esm) {
+        diagnostics.push(diagnostic(SEVERITY.error, 'row/entry-esm', `${target.path} does not export apply() or a default class`))
+      }
+    } else if (!isBareSpecifier(rowName)) {
+      diagnostics.push(
+        diagnostic(SEVERITY.error, 'row/name-shape', `row name "${rowName}" is a path, not a package specifier`),
+      )
+    }
+  }
+
+  // --- client half -------------------------------------------------------
+  const client = manifest?.dsh?.client
+  if (client) {
+    if (client.platform !== 'web') {
+      diagnostics.push(diagnostic(SEVERITY.error, 'client/platform', 'dsh.client.platform must be "web"'))
+    }
+    if (!manifest.exports || !manifest.exports['./client']) {
+      diagnostics.push(
+        diagnostic(
+          SEVERITY.error,
+          'client/export',
+          'dsh.client is declared but exports["./client"] is missing',
+          'The Web page loads the client half through that subpath.',
+        ),
+      )
+    } else if (!existsSync(join(dir, manifest.exports['./client']))) {
+      diagnostics.push(diagnostic(SEVERITY.error, 'client/file', `client entry "${manifest.exports['./client']}" does not exist`))
+    } else if (rows.length === 0) {
+      diagnostics.push(
+        diagnostic(SEVERITY.warn, 'client/no-host-row', 'a client half is declared but the patch inserts no row'),
+      )
+    }
+  }
+
+  // --- display metadata --------------------------------------------------
+  if (manifest?.dsh?.bundle && !manifest.exports?.['./locale/*.json']) {
+    diagnostics.push(
+      diagnostic(
+        SEVERITY.warn,
+        'meta/locale-export',
+        'no "./locale/*.json" export',
+        'Plugin Manager reads meta.title and meta.description from exported locale files.',
+      ),
+    )
+  } else if (manifest?.dsh?.bundle) {
+    const localeDir = join(dir, 'locale')
+    const englishPath = join(localeDir, 'en.json')
+    if (!existsSync(englishPath)) {
+      diagnostics.push(diagnostic(SEVERITY.warn, 'meta/locale-en', 'locale/en.json is missing'))
+    } else {
+      try {
+        const locale = await readJson(englishPath)
+        if (!locale?.meta?.title) {
+          diagnostics.push(diagnostic(SEVERITY.warn, 'meta/title', 'locale/en.json has no meta.title'))
+        }
+        if (!locale?.meta?.description) {
+          diagnostics.push(diagnostic(SEVERITY.warn, 'meta/description', 'locale/en.json has no meta.description'))
+        }
+        if (locale?.meta?.detail) {
+          const detailPath = join(dir, locale.meta.detail)
+          if (!isInside(dir, detailPath)) {
+            diagnostics.push(diagnostic(SEVERITY.error, 'meta/detail-escape', 'meta.detail points outside the package'))
+          } else if (!existsSync(detailPath)) {
+            diagnostics.push(
+              diagnostic(
+                SEVERITY.error,
+                'meta/detail-missing',
+                `meta.detail "${locale.meta.detail}" does not exist`,
+                'Plugin Manager shows the failure instead of falling back to the README.',
+              ),
+            )
+          } else {
+            const info = await stat(detailPath)
+            if (info.size > 1024 * 1024) {
+              diagnostics.push(diagnostic(SEVERITY.error, 'meta/detail-size', 'meta.detail exceeds the 1 MiB limit'))
+            }
+          }
+        }
+      } catch (error) {
+        diagnostics.push(diagnostic(SEVERITY.error, 'meta/locale-json', `locale/en.json is not valid JSON: ${error.message}`))
+      }
+    }
+    if (!manifest.exports?.['./icon'] && !manifest.icon) {
+      diagnostics.push(
+        diagnostic(SEVERITY.warn, 'meta/icon', 'no icon is exported', 'Plugin Manager falls back to generic artwork.'),
+      )
+    }
+  }
+
+  return finish(dir, name, diagnostics)
+}
+
+function finish(dir, name, diagnostics) {
+  const summary = {
+    errors: diagnostics.filter((d) => d.severity === SEVERITY.error).length,
+    warnings: diagnostics.filter((d) => d.severity === SEVERITY.warn).length,
+    infos: diagnostics.filter((d) => d.severity === SEVERITY.info).length,
+  }
+  return { dir, name, diagnostics, summary, ok: summary.errors === 0 }
+}
+
+function isBareSpecifier(spec) {
+  return !spec.startsWith('.') && !spec.startsWith('/') && !/^[a-zA-Z]:[\\/]/.test(spec)
+}
+
+async function resolveEntry(dir, manifest, packageName) {
+  const candidates = []
+  if (typeof manifest.exports === 'string') candidates.push(manifest.exports)
+  else if (manifest.exports && typeof manifest.exports === 'object') {
+    const root = manifest.exports['.']
+    if (typeof root === 'string') candidates.push(root)
+    else if (root && typeof root === 'object') {
+      for (const value of Object.values(root)) if (typeof value === 'string') candidates.push(value)
+    }
+  }
+  if (typeof manifest.main === 'string') candidates.push(manifest.main)
+  for (const candidate of candidates) {
+    const file = join(dir, candidate)
+    if (!existsSync(file)) continue
+    let source = ''
+    try {
+      source = await readFile(file, 'utf8')
+    } catch {
+      continue
+    }
+    const esm = /export\s+(async\s+)?function\s+apply\b/.test(source) || /export\s+default\s+(class\s+)?\w+/.test(source)
+    return { path: file, esm }
+  }
+  if (existsSync(join(dir, 'index.js'))) {
+    const source = await readFile(join(dir, 'index.js'), 'utf8')
+    const esm = /export\s+(async\s+)?function\s+apply\b/.test(source) || /export\s+default\s+(class\s+)?\w+/.test(source)
+    return { path: join(dir, 'index.js'), esm }
+  }
+  return null
+}
+
+export { basename, dirname }
