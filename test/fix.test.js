@@ -45,10 +45,19 @@ async function fixUntilStable(dir) {
   return changed
 }
 
-test('every fixable rule is a rule doctor can actually report', () => {
+test('every fixable rule is a rule doctor can actually report', async () => {
+  const { readFile: read } = await import('node:fs/promises')
+  const { fileURLToPath } = await import('node:url')
+  const { dirname } = await import('node:path')
+  const here = dirname(fileURLToPath(import.meta.url))
+  const doctorSource = await read(join(here, '..', 'src', 'doctor.js'), 'utf8')
   for (const rule of Object.keys(FIXABLE)) {
     assert.equal(typeof FIXABLE[rule], 'string')
     assert.ok(FIXABLE[rule].length > 5)
+    assert.ok(
+      doctorSource.includes(`'${rule}'`),
+      `FIXABLE lists "${rule}" but doctor.js never emits it — the help text would lie`,
+    )
   }
 })
 
