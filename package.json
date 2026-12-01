@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Scaffold and validate DeepSeek Harness (DSH) plugins. One command, zero dependencies.",
   "type": "module",
   "bin": {
@@ -10,12 +10,13 @@
   "exports": {
     ".": "./src/index.js",
     "./doctor": "./src/doctor.js",
-    "./yaml": "./src/yaml.js"
+    "./yaml": "./src/yaml.js",
+    "./scaffold": "./src/scaffold.js",
+    "./templates": "./src/templates/index.js"
   },
   "files": [
     "bin",
     "src",
-    "templates",
     "README.md",
     "LICENSE"
   ],
