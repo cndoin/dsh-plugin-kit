@@ -73,7 +73,15 @@ test('a live list reports its counts and writes outputs', async () => {
     assert.match(outputs, /unknown=\d+/)
     // Archived must never fail the run on its own.
     assert.equal(result.code, 0, result.out + result.err)
-    assert.match(result.out, /archived\s+PerryLink\/dsh-plugin-kit/)
+
+    // This test needs the network, so it must not assume the API answered. An
+    // unauthenticated run from CI is rate limited regularly, and the previous
+    // version of this assertion failed on a throttled run rather than on a bug.
+    // Either outcome proves the point, as long as the classification is explicit.
+    const classified =
+      /archived\s+PerryLink\/dsh-plugin-kit/.test(result.out) ||
+      /unknown\s+PerryLink\/dsh-plugin-kit\s+rate limited/.test(result.out)
+    assert.ok(classified, `expected an explicit classification, got:\n${result.out}`)
   })
 })
 
