@@ -8,6 +8,7 @@ import { TEMPLATES } from './templates/index.js'
 import { applyFixes, FIXABLE } from './fix.js'
 import { loadCatalog, suggestServices, sketchFor } from './services.js'
 import { detectDshVersion, compareCatalog } from './version.js'
+import { checkMarkdownLinks, suggestAnnotations } from './links.js'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -61,6 +62,7 @@ Usage
   dsh-service-check new <dir> [--kind host|tool|ui] [--template <name>] [--name <pkg>] [--description <text>] [--force]
   dsh-service-check init [dir]            Which Services does this package probably need?
   dsh-service-check services [query]      Browse the Host Service catalog
+  dsh-service-check links <file.md>      Check repository links in a curated list
   dsh-service-check doctor [dir] [--json] [--quiet] [--fix]
   dsh-service-check templates
   dsh-service-check kinds
@@ -258,6 +260,81 @@ export async function main(argv) {
       process.stdout.write('\n')
     }
     return 0
+  }
+
+  if (command === 'links') {
+    const target = positional[1]
+    if (!target) {
+      process.stderr.write('Usage: dsh-service-check links <file.md> [--limit N] [--json]\n')
+      return 2
+    }
+    const source = resolve(target)
+    if (!existsSync(source)) {
+      process.stderr.write(`No such file: ${source}\n`)
+      return 2
+    }
+    const markdown = await readFile(source, 'utf8')
+    const limit = flags.limit ? Number(flags.limit) : undefined
+    if (flags.limit && (!Number.isInteger(limit) || limit < 1)) {
+      process.stderr.write('--limit must be a positive integer\n')
+      return 2
+    }
+
+    const started = Date.now()
+    const { results, summary } = await checkMarkdownLinks(markdown, {
+      limit,
+      onProgress: flags.json
+        ? undefined
+        : (done, total) => {
+            if (done % 25 === 0 || done === total) process.stderr.write(`\rchecked ${done}/${total}`)
+          },
+    })
+    if (!flags.json) process.stderr.write('\r')
+
+    if (flags.json) {
+      process.stdout.write(`${JSON.stringify({ summary, results }, null, 2)}\n`)
+      return summary.gone > 0 ? 1 : 0
+    }
+
+    const broken = results.filter((r) => r.state === 'gone')
+    const archived = results.filter((r) => r.state === 'archived')
+    const unknown = results.filter((r) => r.state === 'unknown')
+    const redirected = results.filter((r) => r.detail && r.detail.startsWith('redirects to'))
+
+    process.stdout.write(`${source}\n`)
+    process.stdout.write(
+      `  ${summary.found} repository link(s), ${summary.checked} checked in ${((Date.now() - started) / 1000).toFixed(1)}s\n\n`,
+    )
+
+    if (broken.length) {
+      process.stdout.write(`Dead (${broken.length}):\n`)
+      for (const r of broken) process.stdout.write(`  ${paint('✖', 'red', useColor())} ${r.owner}/${r.repo}  HTTP ${r.status}\n`)
+      process.stdout.write('\n')
+    }
+    if (archived.length) {
+      process.stdout.write(`Archived (${archived.length}):\n`)
+      for (const r of archived) process.stdout.write(`  ${paint('!', 'yellow', useColor())} ${r.owner}/${r.repo}\n`)
+      process.stdout.write('\n')
+    }
+    if (redirected.length) {
+      process.stdout.write(`Moved (${redirected.length}):\n`)
+      for (const r of redirected) process.stdout.write(`  → ${r.owner}/${r.repo}  ${r.detail}\n`)
+      process.stdout.write('\n')
+    }
+    if (unknown.length) {
+      process.stdout.write(`Unknown (${unknown.length}) — not counted as broken:\n`)
+      for (const r of unknown) process.stdout.write(`  ? ${r.owner}/${r.repo}  ${r.detail ?? ''}\n`)
+      process.stdout.write('\n')
+    }
+
+    if (broken.length === 0 && archived.length === 0 && redirected.length === 0) {
+      process.stdout.write(`${paint('✔', 'green', useColor())} all ${summary.ok} links resolve\n`)
+    } else {
+      const notes = suggestAnnotations(results)
+      process.stdout.write('Suggested annotations:\n')
+      for (const note of notes) process.stdout.write(`  ${note.slug}  ${note.note}\n`)
+    }
+    return broken.length > 0 ? 1 : 0
   }
 
   if (command === 'doctor') {
