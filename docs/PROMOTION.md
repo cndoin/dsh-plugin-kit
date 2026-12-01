@@ -39,7 +39,7 @@ DeepSeek Harness 没有官方插件市场，几个社区市场的元数据格式
   npx dsh-service-check new my-plugin --template theme
   npx dsh-service-check doctor my-plugin
 
-doctor 覆盖 20 条规则：清单字段、patch 操作、插件行、client 半边、显示元数据。
+doctor 覆盖 36 条规则：清单字段、patch 操作、插件行、client 半边、显示元数据。
 退出码 0/1/2，可以直接当 CI 门禁用。
 
 几个我特意做的取舍：
@@ -51,7 +51,7 @@ doctor 覆盖 20 条规则：清单字段、patch 操作、插件行、client �
 2. doctor 不激活插件。所以它验证不了你依赖的 Service 在已装版本里到底存不存在。
    这是真实局限，写在 README 的 Limits 里了。
 
-23 个测试，4 个模板（theme / mcp / tool / decoration），examples/ 里有生成产物。
+158 个测试，4 个模板（theme / mcp / tool / decoration），examples/ 里有生成产物。
 
 https://github.com/cndoin/dsh-service-check
 
@@ -90,7 +90,7 @@ npx dsh-service-check new my-plugin --template theme
 npx dsh-service-check doctor my-plugin
 ```
 
-`doctor` covers 20 rules across the manifest, patch operations, plugin rows, the client half,
+`doctor` covers 36 rules across the manifest, patch operations, plugin rows, the client half,
 and display metadata. Exit codes are 0/1/2, so it drops straight into CI.
 
 Two deliberate tradeoffs:
@@ -104,7 +104,7 @@ Two deliberate tradeoffs:
    exists in your installed DSH version. That limitation is stated in the README rather than
    papered over.
 
-23 tests, 4 templates (theme / mcp / tool / decoration), and `examples/` holds the generated
+158 tests, 4 templates (theme / mcp / tool / decoration), and `examples/` holds the generated
 output so you can read it without running anything.
 
 https://github.com/cndoin/dsh-service-check
@@ -140,7 +140,7 @@ one before you install it.
     npx dsh-service-check new my-plugin --template theme
     npx dsh-service-check doctor my-plugin
 
-20 rules across the manifest, patch operations, plugin rows, the client half and display metadata.
+36 rules across the manifest, patch operations, plugin rows, the client half and display metadata.
 Exit codes 0/1/2, usable as a CI gate.
 
 Two things worth flagging rather than burying:
@@ -154,7 +154,7 @@ doctor checks structure and metadata; it does not activate the plugin. So it can
 Service name you depend on actually exists in your installed DSH version. That's a real gap and
 it's written into the README's Limits section.
 
-23 tests, 4 templates, and examples/ contains four generated bundles so the output is readable
+158 tests, 4 templates, and examples/ contains four generated bundles so the output is readable
 without running the generator.
 
 https://github.com/cndoin/dsh-service-check

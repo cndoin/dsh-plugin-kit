@@ -69,7 +69,7 @@ dsh-service-check doctor packages/
 ## Use it from code
 
 ```js
-import { checkBundle, findBundles, parseYaml } from 'dsh-service-check'
+import { checkBundle, findBundles, parseYaml } from 'dsh-service-check/lib'
 
 for (const { dir } of await findBundles('.')) {
   const result = await checkBundle(dir, { parseYaml })
