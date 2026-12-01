@@ -1,0 +1,34 @@
+# Check every DSH plugin bundle in the repository.
+#
+# `dsh-plugin-kit` is not on npm, so this workflow checks the action out first
+# and points the action at that checkout. If you fork this repository, the
+# `uses:` line keeps working because it resolves relative to your own tree.
+
+name: dsh-plugin-doctor
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  doctor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check the bundles in this repository
+        id: doctor
+        uses: ./action
+        with:
+          path: examples
+          fail-on-warning: 'false'
+
+      - name: Show the counts
+        run: |
+          echo "errors=${{ steps.doctor.outputs.errors }}"
+          echo "warnings=${{ steps.doctor.outputs.warnings }}"

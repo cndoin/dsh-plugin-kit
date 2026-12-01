@@ -1,0 +1,31 @@
+name: 'DSH Plugin Doctor'
+description: 'Check DeepSeek Harness plugin bundles before they are installed. Fails the job on errors.'
+author: 'cndoin'
+
+branding:
+  icon: 'check-circle'
+  color: 'blue'
+
+inputs:
+  path:
+    description: 'Directory to scan. Every package declaring dsh.bundle is checked.'
+    required: false
+    default: '.'
+  fail-on-warning:
+    description: 'Treat warnings as failures too. Off by default; catalog drift is reported as info.'
+    required: false
+    default: 'false'
+  json:
+    description: 'Print the machine-readable report as well as the human one.'
+    required: false
+    default: 'false'
+
+outputs:
+  errors:
+    description: 'Number of errors found across every bundle.'
+  warnings:
+    description: 'Number of warnings found across every bundle.'
+
+runs:
+  using: 'node20'
+  main: 'index.js'
