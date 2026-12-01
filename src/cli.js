@@ -5,6 +5,9 @@ import { checkBundle, findBundles } from './doctor.js'
 import { parseYaml } from './yaml.js'
 import { scaffold, PLUGIN_KINDS } from './scaffold.js'
 import { TEMPLATES } from './templates/index.js'
+import { applyFixes, FIXABLE } from './fix.js'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 const ICONS = { error: '\u2716', warn: '\u26a0', info: '\u2139' }
 const COLORS = {
@@ -53,7 +56,7 @@ const HELP = `dsh-plugin-kit \u2014 scaffold and validate DeepSeek Harness plugi
 
 Usage
   dsh-plugin-kit new <dir> [--kind host|tool|ui] [--template <name>] [--name <pkg>] [--description <text>] [--force]
-  dsh-plugin-kit doctor [dir] [--json] [--quiet]
+  dsh-plugin-kit doctor [dir] [--json] [--quiet] [--fix]
   dsh-plugin-kit templates
   dsh-plugin-kit kinds
 
@@ -61,10 +64,14 @@ Options
   --kind        Plugin kind. ${Object.entries(PLUGIN_KINDS).map(([k, v]) => `${k} (${v.label})`).join('; ')}
   --template    Ready-made bundle. One of: ${Object.keys(TEMPLATES).join(', ')}
   --force       Write into an existing directory
+  --fix         Repair the mechanical problems, then report the result
   --json        Print the report as JSON
   --quiet       Only exit non-zero on errors
   -h, --help    Show this text
   -v, --version Print the version
+
+Fixes
+${Object.entries(FIXABLE).map(([rule, what]) => `  ${rule.padEnd(22)} ${what}`).join('\n')}
 
 Templates
 ${Object.entries(TEMPLATES).map(([k, v]) => `  ${k.padEnd(12)} ${v.description}`).join('\n')}
@@ -166,6 +173,59 @@ export async function main(argv) {
       )
       return 2
     }
+
+    if (flags.fix) {
+      const fixes = []
+      for (const bundle of bundles) {
+        const changed = []
+        const skipped = []
+        const name = (await checkBundle(bundle.dir, { parseYaml })).name ?? bundle.dir
+
+        // Fixing one problem can reveal the next: adding the locale export only
+        // makes meta.detail reachable once the locale exists, for example.
+        // Iterate until a pass changes nothing, with a hard stop so a rule that
+        // cannot reach a fixed point cannot loop forever.
+        let manifest = null
+        try {
+          manifest = JSON.parse(await readFile(join(bundle.dir, 'package.json'), 'utf8'))
+        } catch {
+          fixes.push({ name, changed: [], skipped: ['package.json is unreadable'] })
+          continue
+        }
+        for (let pass = 0; pass < 5; pass += 1) {
+          const before = await checkBundle(bundle.dir, { parseYaml })
+          const result = await applyFixes(bundle.dir, manifest, before.diagnostics)
+          if (result.changed.length === 0) {
+            skipped.push(...result.skipped)
+            break
+          }
+          changed.push(...result.changed)
+          // Reload: applyFixes writes the manifest, so the in-memory copy can be stale.
+          manifest = JSON.parse(await readFile(join(bundle.dir, 'package.json'), 'utf8'))
+          if (pass === 4) skipped.push('stopped after 5 passes; some problems remain')
+        }
+        fixes.push({ name, changed: [...new Set(changed)], skipped: [...new Set(skipped)] })
+      }
+      if (!flags.quiet) {
+        for (const fix of fixes) {
+          process.stdout.write(`${fix.name}\n`)
+          if (fix.changed.length === 0 && fix.skipped.length === 0) {
+            process.stdout.write('  nothing to fix\n')
+          }
+          for (const line of fix.changed) process.stdout.write(`  ${paint('fixed', 'green', useColor())}  ${line}\n`)
+          for (const line of fix.skipped) process.stdout.write(`  ${paint('manual', 'yellow', useColor())} ${line}\n`)
+          process.stdout.write('\n')
+        }
+      }
+      // Report against the repaired state so the exit code means "is it clean now".
+      const after = []
+      for (const bundle of bundles) after.push(await checkBundle(bundle.dir, { parseYaml }))
+      if (!flags.quiet) {
+        process.stdout.write(`${after.map((r) => formatReport(r)).join('\n\n')}\n`)
+      }
+      return after.every((r) => r.ok) ? 0 : 1
+    }
+
     const results = []
     for (const bundle of bundles) {
       results.push(await checkBundle(bundle.dir, { parseYaml }))
