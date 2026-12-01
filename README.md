@@ -295,6 +295,24 @@ It writes a per-file summary table, annotates each dead or archived link on the 
 `dead`, `archived` and `unknown` as outputs. `unknown` covers rate limits and transport failures
 and never fails the job — a throttled run must not be reported as a broken list.
 
+`--baseline <file>` changes what a failure means. A curated list rots slowly, so without a
+baseline every run reports the same historical dead links and the signal is lost on a pull
+request:
+
+```
+$ dsh-service-check links README.md --baseline .dsh-links-baseline.json
+Compared with .dsh-links-baseline.json:
+  1 new, 7 known, 1 fixed
+  + someone/newly-deleted-repo
+  - old/dead-repo resolves again
+```
+
+Only `new` fails the run, so a list with known rot can still be protected against new rot.
+`--update-baseline` rewrites the file. An archived entry that becomes `gone` counts as new
+because the link now 404s; an entry that resolves again is reported as fixed and dropped, so
+the file shrinks instead of accumulating stale entries. A malformed baseline is an error rather
+than an empty baseline — treating it as empty would report every known link as newly broken.
+
 ## What it checks
 
 **Errors** — DSH cannot load the bundle as written.

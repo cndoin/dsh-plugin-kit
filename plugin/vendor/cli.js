@@ -1,6 +1,6 @@
 /** Command line surface: `new` and `doctor`. */
 
-import { resolve } from 'node:path'
+import { resolve, dirname } from 'node:path'
 import { checkBundle, findBundles, explainNoBundle } from './doctor.js'
 import { parseYaml } from './yaml.js'
 import { scaffold, PLUGIN_KINDS } from './scaffold.js'
@@ -9,7 +9,9 @@ import { applyFixes, FIXABLE } from './fix.js'
 import { loadCatalog, suggestServices, sketchFor } from './services.js'
 import { detectDshVersion, compareCatalog } from './version.js'
 import { checkMarkdownLinks, suggestAnnotations, applyLinkAnnotations } from './links.js'
+import { buildBaseline, parseBaseline, diffBaseline } from './baseline.js'
 import { existsSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -345,7 +347,35 @@ export async function main(argv) {
         for (const entry of changed) process.stdout.write(`  ${entry.action === 'added' ? '+' : '-'} ${entry.slug}\n`)
       }
     }
-    return broken.length > 0 ? 1 : 0
+
+    let newlyBroken = broken.length
+    if (flags.baseline) {
+      const baselinePath = resolve(flags.baseline)
+      let stored = null
+      if (existsSync(baselinePath)) {
+        stored = parseBaseline(await readFile(baselinePath, 'utf8'))
+      }
+      const { added, stillBroken, fixed } = diffBaseline(results, stored)
+      newlyBroken = added.length
+
+      process.stdout.write(`\nCompared with ${baselinePath}:\n`)
+      process.stdout.write(`  ${added.length} new, ${stillBroken.length} known, ${fixed.length} fixed\n`)
+      for (const entry of added) {
+        const slug = `${entry.owner}/${entry.repo}`
+        const from = entry.escalatedFrom ? ` (was ${entry.escalatedFrom})` : ''
+        process.stdout.write(`  ${paint('+', 'red', useColor())} ${slug}${from}\n`)
+      }
+      for (const entry of fixed) process.stdout.write(`  ${paint('-', 'green', useColor())} ${entry.slug} resolves again\n`)
+
+      if (flags['update-baseline']) {
+        const next = buildBaseline(results, new Date().toISOString())
+        await mkdir(dirname(baselinePath), { recursive: true })
+        await writeFile(baselinePath, next, 'utf8')
+        process.stdout.write(`  wrote ${baselinePath}\n`)
+      }
+    }
+
+    return (flags.baseline ? newlyBroken : broken.length) > 0 ? 1 : 0
   }
 
   if (command === 'doctor') {
