@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { checkBundle, findBundles } from './doctor.js'
 import { parseYaml } from './yaml.js'
 import { scaffold, PLUGIN_KINDS } from './scaffold.js'
+import { TEMPLATES } from './templates/index.js'
 
 const ICONS = { error: '\u2716', warn: '\u26a0', info: '\u2139' }
 const COLORS = {
@@ -51,17 +52,22 @@ export function formatReport(result, { color = useColor() } = {}) {
 const HELP = `dsh-plugin-kit \u2014 scaffold and validate DeepSeek Harness plugins
 
 Usage
-  dsh-plugin-kit new <dir> [--kind host|tool|ui] [--name <pkg>] [--description <text>] [--force]
+  dsh-plugin-kit new <dir> [--kind host|tool|ui] [--template <name>] [--name <pkg>] [--description <text>] [--force]
   dsh-plugin-kit doctor [dir] [--json] [--quiet]
+  dsh-plugin-kit templates
   dsh-plugin-kit kinds
 
 Options
   --kind        Plugin kind. ${Object.entries(PLUGIN_KINDS).map(([k, v]) => `${k} (${v.label})`).join('; ')}
+  --template    Ready-made bundle. One of: ${Object.keys(TEMPLATES).join(', ')}
   --force       Write into an existing directory
   --json        Print the report as JSON
   --quiet       Only exit non-zero on errors
   -h, --help    Show this text
   -v, --version Print the version
+
+Templates
+${Object.entries(TEMPLATES).map(([k, v]) => `  ${k.padEnd(12)} ${v.description}`).join('\n')}
 `
 
 function parseArgs(argv) {
@@ -118,6 +124,13 @@ export async function main(argv) {
     return 0
   }
 
+  if (command === 'templates') {
+    for (const [key, value] of Object.entries(TEMPLATES)) {
+      process.stdout.write(`${key.padEnd(12)} ${value.description} [kind: ${value.kind}]\n`)
+    }
+    return 0
+  }
+
   if (command === 'new') {
     const target = positional[1]
     if (!target) {
@@ -127,11 +140,13 @@ export async function main(argv) {
     try {
       const result = await scaffold(target, {
         kind: flags.kind,
+        template: flags.template,
         name: flags.name,
         description: flags.description,
         force: Boolean(flags.force),
       })
-      process.stdout.write(`Created ${result.name} (${result.kind}) in ${result.dir}\n`)
+      const suffix = result.template ? ` from template "${result.template}"` : ''
+      process.stdout.write(`Created ${result.name} (${result.kind}) in ${result.dir}${suffix}\n`)
       for (const file of result.written) process.stdout.write(`  ${file}\n`)
       process.stdout.write(`\nNext: npx dsh-plugin-kit doctor ${target}\n`)
       return 0

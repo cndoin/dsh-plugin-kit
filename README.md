@@ -43,9 +43,26 @@ Generates a bundle whose patch, manifest, locale file and icon already match wha
 | `--kind host` | Host plugin. Registers Services or Event listeners. No browser half. |
 | `--kind tool` | Adds one callable agent tool, with a `Config` schema. |
 | `--kind ui` | Adds a client half that registers into the `conversation.composer.dock` Slot. |
+| `--template <name>` | Start from a ready-made bundle instead of the bare skeleton. |
 | `--name <pkg>` | Package name. Defaults to the directory name. |
 | `--description <text>` | Written to the manifest and to `meta.description`. |
 | `--force` | Write into a directory that already exists. |
+
+### Templates
+
+`--template` picks a starting point. Each one is a real, installable bundle, not a stub.
+
+| Template | Kind | What you get |
+| --- | --- | --- |
+| `theme` | host | Registers CSS custom properties (`--dsh-accent`, `--dsh-radius`) with a `Config` schema, and removes them on unload. |
+| `mcp` | host | Wraps an MCP server behind a `Config` schema (`command`, `args`, `transport`, `url`). Inert until configured. |
+| `tool` | tool | One callable agent tool with a validated parameter schema. |
+| `decoration` | ui | A small element rendered into the composer dock. |
+
+```sh
+npx dsh-plugin-kit new my-theme --template theme --name my-theme
+npx dsh-plugin-kit doctor my-theme
+```
 
 The generated tree:
 
@@ -84,6 +101,10 @@ Bad_Bundle
 | --- | --- |
 | `--json` | Machine-readable report, for CI and editors. |
 | `--quiet` | Print nothing; rely on the exit code. |
+
+### `dsh-plugin-kit templates`
+
+Lists the available templates with the kind each one produces.
 
 ## What it checks
 
