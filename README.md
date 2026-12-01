@@ -31,9 +31,14 @@ surface as a package name where a title belongs. Both are cheap to check and ann
 
 ## Install
 
-> **Not on npm.** `npx dsh-service-check` installs a different package that happens to share this
-> name — see [docs/BLOCKED-npm-name.md](docs/BLOCKED-npm-name.md). Clone and run it directly
-> until that is resolved.
+> **Not published to npm.** The `dsh-service-check` name is currently free on the registry, and
+> this package is deliberately not claiming it: publishing needs an npm account and token that
+> this project does not have. Clone and run it directly.
+>
+> `dsh-plugin-kit`, the name this repository used to have, *is* taken by another maintainer —
+> see [docs/BLOCKED-npm-name.md](docs/BLOCKED-npm-name.md) for that history. The `npx
+> dsh-service-check` caveat that stood here earlier was wrong: I re-checked the registry and
+> that name returns 404, so `npx` would fail rather than install someone else's code.
 
 ```sh
 git clone https://github.com/cndoin/dsh-service-check
