@@ -15,8 +15,63 @@ lists today should produce this report plus whatever has rotted since.
 | Resolve and are not archived | **784 (94.5%)** |
 | Archived | 29 |
 | Deleted (404) | **17** |
-| Total stars across the set | 586,200 |
 | Median stars | **7** |
+
+## Correction: the star total, and what it was hiding
+
+The first version of this report led with "586,200 stars across the set" and a
+top-ten share of 81.4%. **That number is not a measure of the plugin ecosystem.**
+
+The link set includes the host itself. `deepseek-ai/deepseek-harness` alone
+carries 289,614 stars, so it contributed **49.4%** of the total while being the
+thing the plugins plug into, not a plugin. Counting it made the ecosystem look
+roughly twice as popular as it is.
+
+Excluding the host and recomputing:
+
+| | With the host | Host excluded |
+| --- | ---: | ---: |
+| Repositories | 784 | **783** |
+| Total stars | 586,200 | **296,586** |
+| Top one repository | 49.4% of total | 12.6% of total |
+| Top ten share | 81.4% | **66.1%** |
+| Median | 7 | **7** |
+
+The median does not move, which is the useful part: the long tail was real, and
+only the headline total was inflated.
+
+### The number that actually describes the plugin market
+
+Breaking the 783 down by what the repository is:
+
+| Kind | Count | Median stars | Highest |
+| --- | ---: | ---: | ---: |
+| **Plugins** | **698** | **7** | **10,700** |
+| Curated lists | 11 | 535 | 26,002 |
+| Infrastructure (desktop, market, guides) | 48 | 7 | 37,155 |
+| Other | 26 | 5 | 37,225 |
+
+**The most-starred actual plugin has 10,700 stars.** Everything above that is a
+list, a desktop shell, or a tool that merely carries the topic. Judging a new
+plugin against a 26,000-star list entry is comparing it to a directory, not to a
+competitor.
+
+A median of 7 across 698 plugins means half the ecosystem has under seven stars.
+That is the honest scale of the thing: a small, young, long-tailed field, not a
+land rush.
+
+### What I got wrong, and how
+
+My first attempt to correct this went the other way and was also wrong: I
+filtered by whether a repository mentions DSH in its name, description or topics
+and concluded "most of them are not DSH at all". That filter returned 775 of 784
+as DSH-related, so the claim was false — the link set was almost entirely
+on-topic.
+
+The real problem was narrower than either version: the set was on-topic, and one
+member of it was the host. Both the original figure and my first correction are
+recorded here rather than quietly replaced, because a report whose numbers are
+meant to be re-checkable should not hide that its author changed his mind.
 
 ## Per list
 
@@ -90,23 +145,21 @@ but could not identify it, usually a hand-edited or truncated `LICENSE`.
 
 ## What the star distribution says
 
-Median stars is **7**, while the total is 586,200. One repository
-(`deepseek-ai/deepseek-harness`, 289,614) accounts for **49.4%** of the total, and
-the top ten account for **81.4%**.
+Median stars is **7** across 783 repositories. The top ten account for **66.1%** of
+296,586 stars once the host is excluded, and 12.6% of that sits in a single
+repository that is a curated list, not a plugin.
 
 - 60 repositories have zero stars.
 - 122 have at least 100.
 - 602 sit between 1 and 99.
 
 So the ecosystem is not "mostly popular" or "mostly dead": it is a long tail with a
-very sharp head. A new plugin's realistic competition is the median, not the top.
+sharp head. A new plugin's realistic competition is the median, not the top — and
+the top of this list is mostly directories and desktop shells anyway.
 
-One caveat on this total: it sums repositories that appear in a *plugin* list, and a
-few of those are not plugins. `deepseek-ai/deepseek-harness` itself is the host, and
-`cordiverse/cordis` is the framework underneath it. Counting them is defensible for
-"what a reader of this list sees", but it is not a measure of the plugin ecosystem's
-own popularity — remove the host and the median barely moves while the total
-collapses.
+The narrower, more useful reading is in the correction section above: of 698 real
+plugins the median is 7 and the highest is 10,700. That is the field a new plugin
+actually enters.
 
 ## Method, and what this report does not establish
 
