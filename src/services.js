@@ -12,7 +12,7 @@
  * snapshot.
  */
 
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,6 +37,78 @@ export async function loadCatalog() {
     dshVersion: parsed.dshVersion ?? null,
   }
   return cache
+}
+
+/**
+ * Escape a Service key for use as an object property in generated source.
+ * All 109 keys in the current catalog are plain identifiers, but a future one
+ * need not be.
+ */
+function propertyAccess(key) {
+  return /^[A-Za-z_$][\w$]*$/.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`
+}
+
+const NOT_PREFIXES = ['dsh', 'deepseek']
+
+/**
+ * Suggest which Services a package probably needs, from its name and
+ * description. This is a hint generator, not an oracle: the caller prints the
+ * candidates and the author decides.
+ *
+ * @param {{name?: string, description?: string}} manifest
+ * @param {{services: Array<{key: string, description: string}>}} catalog
+ * @returns {Array<{key: string, description: string, reason: string}>}
+ */
+export function suggestServices(manifest, catalog) {
+  const haystack = `${manifest?.name ?? ''} ${manifest?.description ?? ''}`.toLowerCase()
+  const words = new Set(haystack.split(/[^a-z0-9]+/).filter((w) => w.length > 2))
+  const suggestions = []
+
+  for (const service of catalog.services) {
+    const key = service.key
+    const lower = key.toLowerCase()
+    let reason = null
+
+    // A direct mention of the Service name is the strongest signal.
+    if (words.has(lower)) reason = `the name or description mentions "${lower}"`
+    // Multi-word Service keys are camelCase; match the head noun.
+    if (!reason) {
+      const head = lower.replace(/(tool|tools|manager|controller|service|store|registry|panel|gateway|runtime|engine|provider|probe)$/, '')
+      if (head.length > 3 && words.has(head)) reason = `"${head}" appears in the name or description`
+    }
+    if (reason) suggestions.push({ key, description: service.description, reason })
+  }
+
+  return suggestions.sort((a, b) => a.key.localeCompare(b.key))
+}
+
+/**
+ * Code sketches for the Services a package named. Each entry is a line the
+ * author can paste into `apply`, sized to the Service's actual first methods so
+ * the sketch compiles against the catalog rather than against a guess.
+ *
+ * @param {string[]} keys Service keys to sketch.
+ * @param {{services: Array<{key: string, methods: string[]}>}} catalog
+ * @returns {Array<{service: string, snippet: string}>}
+ */
+export function sketchFor(keys, catalog) {
+  const byKey = new Map(catalog.services.map((s) => [s.key, s]))
+  const sketches = []
+  for (const key of keys) {
+    const service = byKey.get(key)
+    if (!service) continue
+    const first = (service.methods ?? []).find((m) => /^[a-zA-Z_$][\w$]*$/.test(m))
+    const access = `ctx${propertyAccess(key)}`
+    if (first) {
+      sketches.push({
+        service: key,
+        snippet: `${access}.${first}(/* … */)  // ${service.description}`,
+      })
+    } else {
+      sketches.push({ service: key, snippet: `${access}  // ${service.description}` })
+    }
+  }
+  return sketches
 }
 
 const INJECT_RE = /export\s+const\s+inject\s*=\s*(\[[^\]]*\])/
@@ -168,4 +240,4 @@ export function resolveEntryModule(dir, manifest) {
   return existsSync(fallback) ? fallback : null
 }
 
-export const __testing = { INJECT_RE, CTX_USE_RE, CTX_CALL_RE, CONTEXT_BUILTINS }
+export const __testing = { INJECT_RE, CTX_USE_RE, CTX_CALL_RE, CONTEXT_BUILTINS, propertyAccess }
