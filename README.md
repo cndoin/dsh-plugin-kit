@@ -21,16 +21,23 @@ surface as a package name where a title belongs. Both are cheap to check and ann
 
 ## Install
 
-```sh
-npx dsh-plugin-kit new my-plugin --kind ui
-npx dsh-plugin-kit doctor my-plugin
-```
-
-Or install it once:
+> **Not on npm.** `npx dsh-plugin-kit` installs a different package that happens to share this
+> name — see [docs/BLOCKED-npm-name.md](docs/BLOCKED-npm-name.md). Clone and run it directly
+> until that is resolved.
 
 ```sh
-npm install -g dsh-plugin-kit
+git clone https://github.com/cndoin/dsh-plugin-kit
+cd dsh-plugin-kit
+node bin/dsh-plugin-kit.js doctor ../my-plugin
 ```
+
+To call it as `dsh-plugin-kit` anywhere, link it once:
+
+```sh
+cd dsh-plugin-kit && npm link     # provides the dsh-plugin-kit and dshpk commands
+```
+
+Zero dependencies, so `npm install` is a no-op; there is nothing to build.
 
 ## Commands
 
@@ -60,8 +67,8 @@ Generates a bundle whose patch, manifest, locale file and icon already match wha
 | `decoration` | ui | A small element rendered into the composer dock. |
 
 ```sh
-npx dsh-plugin-kit new my-theme --template theme --name my-theme
-npx dsh-plugin-kit doctor my-theme
+dsh-plugin-kit new my-theme --template theme --name my-theme
+dsh-plugin-kit doctor my-theme
 ```
 
 The generated tree:
