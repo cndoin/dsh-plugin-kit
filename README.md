@@ -128,6 +128,27 @@ Lists the available templates with the kind each one produces.
 - no `./locale/*.json` export, or no `meta.title` / `meta.description`
 - no exported icon (Plugin Manager falls back to generic artwork)
 - a client half with no host row
+- a `ctx.<service>` used but missing from `export const inject`
+- an injected name that is not a Host Service in the bundled catalog
+- `ctx.<service>.<method>()` where the catalog does not record that method
+
+### Service checks
+
+`doctor` reads the entry module and compares it against a catalog of 109 Host Services captured
+from a live Harness (`src/catalog/dsh-host-services.json`). That catches the mistakes that fail
+only at runtime:
+
+```
+broken-demo
+  ⚠ service/inject-missing  ctx.tools is used but not listed in inject
+      Add export const inject = ['tools'] so Cordis resolves the dependency before apply runs.
+  ⚠ service/unknown-method  ctx.tools.registr() is not a method the catalog records for "tools"
+      Recorded methods: register, restrict, get, executable, async resolve, …
+```
+
+The catalog is a snapshot, so an injected name that is absent is a warning, not an error: the
+user may be running a DSH release newer than the snapshot. Regenerate it with
+`cordis_inspect_query host/Service.listService` when you upgrade.
 
 ## Using it as a library
 
@@ -148,9 +169,10 @@ producing a half-parsed patch.
 
 - The YAML parser is a deliberate subset. Anchors, aliases, multi-document streams and `!!js`
   tags are rejected with an explicit error rather than guessed at.
-- `doctor` checks structure and metadata. It does not activate the plugin, so it cannot tell you
-  whether a Service name you depend on exists in your installed DSH version. Confirm that with
-  the plugin running, or against `cordis_inspect_query` where your agent has it.
+- `doctor` checks structure and metadata. It does not activate the plugin. Its Service and method
+  checks run against a captured catalog rather than your installed Harness, so a match confirms
+  nothing and a mismatch may only mean your release is newer. Confirm real behavior by running
+  the plugin.
 - Slot ids other than `conversation.composer.dock` are not validated against a live page.
 
 See [docs/BLOCKERS.md](docs/BLOCKERS.md) for what this project has deliberately not solved yet and
