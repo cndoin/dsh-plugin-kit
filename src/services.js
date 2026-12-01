@@ -34,6 +34,7 @@ export async function loadCatalog() {
     services: parsed.services,
     capturedAt: parsed.capturedAt,
     platform: parsed.platform,
+    dshVersion: parsed.dshVersion ?? null,
   }
   return cache
 }

@@ -2,6 +2,7 @@
   "capturedFrom": "cordis_inspect_query host/Service.listService",
   "capturedAt": "2026-12-01",
   "platform": "host",
+  "dshVersion": "0.2.1-rc.5",
   "count": 109,
   "services": [
     {

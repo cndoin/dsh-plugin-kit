@@ -180,8 +180,20 @@ broken-demo
 ```
 
 The catalog is a snapshot, so an injected name that is absent is a warning, not an error: the
-user may be running a DSH release newer than the snapshot. Regenerate it with
-`cordis_inspect_query host/Service.listService` when you upgrade.
+user may be running a DSH release newer than the snapshot.
+
+`doctor` also reports when the snapshot no longer matches the release you are running:
+
+```
+theme-minimal
+  ℹ service/catalog-stale  DSH 0.3.0 is newer than the catalog (captured from 0.2.1-rc.5);
+                           a Service reported as unknown may exist in your release
+      Regenerate the catalog with cordis_inspect_query host/Service.listService.
+```
+
+The installed version is read from `$DSH_INSTALL_DIR`, falling back to a sibling
+`@deepseek-ai` package under `$DSH_PROFILE_DIR/node_modules`. When neither is available the check
+says it could not determine a version rather than assuming the catalog is right.
 
 ## Using it as a library
 
