@@ -78,7 +78,7 @@ subcommand and flags work in all of them.
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.24.0
+github:cndoin/dsh-service-check#v0.25.0
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
@@ -490,6 +490,7 @@ to look at rather than only that something is wrong.
 | `row/name` | error | a row has no `name` |
 | `row/name-shape` | error | the `name` is an absolute path rather than a specifier |
 | `row/name-relative` | error | a relative `name` resolves to no file in the package |
+| `row/name-generated` | info | the relative `name` is build output, absent until the package is built |
 | `row/entry` | error | the entry module is missing |
 | `row/entry-built` | info | the entry is build output that is not in the checkout |
 | `row/entry-esm` | error | the entry exports neither `apply` nor a default |

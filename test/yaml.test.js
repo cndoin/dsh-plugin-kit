@@ -80,3 +80,12 @@ test('parses literal block scalars', () => {
 `)
   assert.equal(value[0].insert[0].description, 'first line\nsecond line')
 })
+
+test('a document that is only a flow collection is valid', () => {
+  // `zhqowo/dsh-whale-tray` ships a patch that is a comment block followed by `[]`
+  // — how a bundle says "this patch intentionally changes nothing". PyYAML reads it
+  // as an empty list; this parser reported the file as broken.
+  assert.deepEqual(parseYaml('[]'), [])
+  assert.deepEqual(parseYaml('{}'), {})
+  assert.deepEqual(parseYaml('# nothing to do here\n[]\n'), [])
+})

@@ -9,7 +9,7 @@
  */
 
 import { readFile, readdir, stat } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { checkServices, inspectParameterShape, inspectToolRegistrations, loadCatalog, resolveEntryModule } from './services.js'
 import { detectDshVersion, compareCatalog } from './version.js'
@@ -99,6 +99,42 @@ function exportsApply(source) {
 function isLikelyBuildOutput(target) {
   const first = String(target).replace(/^\.\//, '').split('/')[0]
   return ['dist', 'build', 'lib', 'out', 'esm', 'cjs', '.output'].includes(first)
+}
+
+/**
+ * Is this path excluded by the package's own .gitignore?
+ *
+ * A name list cannot cover every project's output layout: `Aeroscis/dsh-run-deck`
+ * emits `client/client.js` and says so in .gitignore, and `client` is not a
+ * directory anyone would hard-code as build output. The package already states
+ * which paths it does not commit, so read that instead of guessing.
+ *
+ * Only the simple forms matter here — a literal path, a bare directory, or a
+ * directory with a trailing slash. Negations are ignored, which errs toward
+ * treating a path as generated: the cost of that mistake is one missing error,
+ * while the cost of the other is a false error on a correct package.
+ *
+ * @param {string} dir - the package root.
+ * @param {string} target - a package-relative path.
+ * @returns {boolean} true when .gitignore excludes it.
+ */
+function isGitignored(dir, target) {
+  const relative = String(target).replace(/^\.\//, '')
+  let text
+  try {
+    text = readFileSync(join(dir, '.gitignore'), 'utf8')
+  } catch {
+    return false
+  }
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (line === '' || line.startsWith('#') || line.startsWith('!')) continue
+    const pattern = line.replace(/^\//, '').replace(/\/$/, '')
+    if (pattern === '') continue
+    if (relative === pattern) return true
+    if (relative.startsWith(`${pattern}/`)) return true
+  }
+  return false
 }
 
 function diagnostic(severity, rule, message, hint) {
@@ -481,13 +517,23 @@ export async function checkBundle(dir, io) {
       //
       // It resolves to a real file when the package ships that file, and to
       // nothing when it does not. Check the file rather than the shape.
+      // A relative name under a build directory points at a file the build
+      // produces, not one the checkout carries. `cslkkl/dsh-web-annotator` and
+      // `SuperWheel/dsh-cliworker-now` both gitignore `lib/` and list it in
+      // `files`, so naming `./lib/...` is correct and the file is simply absent
+      // until the package is built. Same reasoning as bundle/patch-generated.
       if (!existsSync(join(dir, rowName))) {
+        const generated = isLikelyBuildOutput(rowName)
         diagnostics.push(
           diagnostic(
-            SEVERITY.error,
-            'row/name-relative',
-            `row name "${rowName}" is relative but no such file is in the package`,
-            'A relative row name loads from the composition baseUrl, so the file must ship.',
+            generated ? SEVERITY.info : SEVERITY.error,
+            generated ? 'row/name-generated' : 'row/name-relative',
+            generated
+              ? `row name "${rowName}" is build output, not present in this checkout`
+              : `row name "${rowName}" is relative but no such file is in the package`,
+            generated
+              ? 'It resolves once the package is built. A checkout without build output is not broken.'
+              : 'A relative row name loads from the composition baseUrl, so the file must ship.',
           ),
         )
       }
@@ -523,7 +569,7 @@ export async function checkBundle(dir, io) {
       // it either. Reporting every absent client file as info silently accepted
       // a bundle whose client entry was simply misspelled.
       const target = exportTarget(manifest.exports['./client'])
-      const buildOutput = isLikelyBuildOutput(target)
+      const buildOutput = isLikelyBuildOutput(target) || isGitignored(dir, target)
       diagnostics.push(
         buildOutput
           ? diagnostic(

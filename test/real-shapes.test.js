@@ -141,9 +141,11 @@ test('a relative row name is valid when the file ships', async () => {
 })
 
 test('a relative row name that points at nothing is an error', async () => {
+  // Not under lib/dist/build: those are build output, so a missing file there is
+  // info (row/name-generated), not an error. This must point somewhere ordinary.
   const dir = await fixture(base, {
     'index.js': 'export function apply() {}\n',
-    'cordis.patch.yml': "- insert:\n    - id: fixture\n      name: './lib/missing.js'\n",
+    'cordis.patch.yml': "- insert:\n    - id: fixture\n      name: './src/missing.js'\n",
   })
   try {
     const report = await checkBundle(dir, { parseYaml })
