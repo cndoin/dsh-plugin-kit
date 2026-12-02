@@ -648,19 +648,25 @@ export async function checkBundle(dir, io) {
           )
         }
 
-        // `parameters` is a property map, not a JSON Schema document:
+        // `defineTool({ parameters })` takes a property map, not a document:
         //   parameters: { path: { type: 'string', required: true } }
-        // A document throws at load:
+        // Passing a document throws at load:
         //   JsonSchemaError: parameters.type must be a value schema object
+        //
+        // A direct `ctx.tools.register({ parameters })` is the opposite: it wants
+        // a document, because register() compiles nothing and the request builder
+        // forwards `parameters` as `input_schema`. inspectParameterShape only
+        // looks at defineTool calls for exactly that reason.
         const params = inspectParameterShape(source)
         if (params.looksLikeTool && params.documentParameters) {
           diagnostics.push(
             diagnostic(
               SEVERITY.error,
               'tool/parameters-shape',
-              'parameters is written as a JSON Schema document, which the Host rejects',
-              'parameters maps property name to value schema: { name: { type, required?, description } }. ' +
-                'A top-level type/properties throws "parameters.type must be a value schema object".',
+              'defineTool() received a JSON Schema document where it needs a property map',
+              'defineTool maps property name to value schema: { name: { type, required?, description } }. ' +
+                'It adds type/properties itself, so a document throws "parameters.type must be a value schema object". ' +
+                'A direct ctx.tools.register({...}) is the other way round and is not checked here.',
             ),
           )
         }

@@ -21,9 +21,9 @@ import { inspectParameterShape, inspectToolRegistrations } from '../src/services
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-test('a property map is accepted', () => {
+test('defineTool: a property map is accepted', () => {
   const result = inspectParameterShape(`
-ctx.tools.register({
+defineTool({
   name: 'x',
   parameters: { path: { type: 'string', description: 'd' } },
   output: {},
@@ -33,9 +33,9 @@ ctx.tools.register({
   assert.equal(result.documentParameters, false)
 })
 
-test('a JSON Schema document is reported', () => {
+test('defineTool: a JSON Schema document is reported', () => {
   const result = inspectParameterShape(`
-ctx.tools.register({
+defineTool({
   name: 'x',
   parameters: { type: 'object', properties: { path: { type: 'string' } } },
   output: {},
@@ -45,10 +45,52 @@ ctx.tools.register({
   assert.equal(result.documentParameters, true)
 })
 
-test('a property map whose property is named type is not a false positive', () => {
-  // The keyword test must only read the top level of the literal.
+test('register() is not checked, because it wants the opposite shape', () => {
+  // Three real plugins were reported in error for this. `defineTool` compiles a
+  // property map into a JSON Schema; `ctx.tools.register()` compiles nothing and
+  // the request builder forwards `parameters` as `input_schema`. A document in
+  // `register()` is correct, so it must not be flagged.
   const result = inspectParameterShape(`
 ctx.tools.register({
+  name: 'x',
+  parameters: { type: 'object', properties: { path: { type: 'string' } } },
+  output: {},
+})
+`)
+  assert.equal(result.looksLikeTool, false)
+  assert.equal(result.documentParameters, false)
+})
+
+test('defineTool: a property NAMED type is not a schema document', () => {
+  // `caimc21069065-prog/dsh-my-music` was reported in error for this. A property
+  // may be named `type` — `type: { type: 'string', enum: [...] }` — and its value
+  // is an object. A document has `type: 'object'`, whose value is a string.
+  // Testing the key alone conflates them; the value separates them.
+  const result = inspectParameterShape(`
+defineTool({
+  name: 'x',
+  parameters: {
+    keywords: { type: 'string', required: true },
+    type: { type: 'string', enum: ['song', 'artist'] },
+  },
+  output: {},
+})
+`)
+  assert.equal(result.looksLikeTool, true)
+  assert.equal(result.documentParameters, false)
+})
+
+test('defineTool: a document is still caught when type takes a string', () => {
+  const result = inspectParameterShape(`
+defineTool({ name: 'x', parameters: { type: 'object', properties: {} }, output: {} })
+`)
+  assert.equal(result.documentParameters, true)
+})
+
+test('defineTool: a property map whose property is named type is not a false positive', () => {
+  // The keyword test must only read the top level of the literal.
+  const result = inspectParameterShape(`
+defineTool({
   name: 'x',
   parameters: { config: { type: 'object', properties: { a: { type: 'string' } } } },
   output: {},
@@ -196,4 +238,23 @@ test('required: false is rejected, because the key only lifts a name', async () 
     required: ['page'],
   })
   assert.throws(() => build({ page: { type: 'integer', required: false } }), /required must be true/)
+})
+
+test('a local defineTool wrapper makes the file unreadable, so it is skipped', () => {
+  // `yasaxiwind/dsh-branch-studio` defines its own `function defineTool(options)`
+  // that forwards `parameters` untouched, then passes both literals and variables
+  // through it. What reaches the registry cannot be decided from this file, and
+  // reporting the literals was a false positive. Skipping is the rule.
+  const result = inspectParameterShape(`
+function defineTool(options) {
+  return { name: options.name, parameters: options.parameters, output: options.output }
+}
+ctx.tools.register(defineTool({
+  name: 'x',
+  parameters: { type: 'object', properties: {} },
+  output: {},
+}))
+`)
+  assert.equal(result.looksLikeTool, false)
+  assert.equal(result.documentParameters, false)
 })

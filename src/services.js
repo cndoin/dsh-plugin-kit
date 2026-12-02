@@ -316,11 +316,30 @@ function matchBrace(text, open) {
  * @returns {{looksLikeTool: boolean, documentParameters: boolean}} what was found.
  */
 export function inspectParameterShape(source) {
-  // Same comment handling as inspectToolRegistrations: a mention inside a doc
-  // comment is not a registration, and the offsets must stay aligned so the
-  // object walk reads the original text.
+  // Two entry points accept a tool definition and they disagree on `parameters`:
+  //
+  //   defineTool({ parameters })          -> a property map; it compiles the map
+  //                                          into a JSON Schema and throws on a
+  //                                          document ("must be a value schema
+  //                                          object")
+  //   ctx.tools.register({ parameters })  -> a JSON Schema document; register()
+  //                                          compiles nothing and the request
+  //                                          builder sends `parameters` straight
+  //                                          through as `input_schema`
+  //
+  // An earlier version of this check treated every registration as the first form
+  // and produced false positives on three real plugins that correctly pass a
+  // document to register(). Only a literal handed to `defineTool` is checked.
   const code = stripComments(source)
-  const registrations = [...code.matchAll(/ctx\.tools\.register\s*\(\s*(?:[\w$]+\(\s*)?\{/g)]
+  // A local `function defineTool(options)` that just forwards `parameters` decides
+  // nothing statically: the value it forwards comes from the caller. Skipping the
+  // whole file is the same rule the tool-registration check follows — a shape that
+  // cannot be read is not reported — and it is what stops `dsh-branch-studio` from
+  // being reported in error for a document it never builds here.
+  if (/\bfunction\s+(?:defineTool|createTool)\s*\(/.test(code)) {
+    return { looksLikeTool: false, documentParameters: false }
+  }
+  const registrations = [...code.matchAll(/(?:defineTool|createTool|defineContentTool)\s*\(\s*\{/g)]
   if (registrations.length === 0) return { looksLikeTool: false, documentParameters: false }
   let documentParameters = false
   for (const match of registrations) {
@@ -374,7 +393,13 @@ export function inspectParameterShape(source) {
       else if (ch === '}' || ch === ']') level--
       else if (level === 0) topLevel += ch
     }
-    if (/(?:^|[\s,;])(?:type|properties)\s*:/.test(topLevel)) documentParameters = true
+    if (/(?:^|[\s,;])properties\s*:/.test(topLevel)) documentParameters = true
+    // A property may be *named* `type`: `type: { type: 'string', enum: [...] }`.
+    // That is a parameter called "type", and its value is an object. A schema
+    // document has `type: 'object'`, whose value is a string. Checking the value
+    // separates the two; checking only the key reports the plugin in error.
+    const typeValue = topLevel.match(/(?:^|[\s,;])type\s*:\s*(['"`])([^'"`]*)\1/)
+    if (typeValue && typeValue[2] === 'object') documentParameters = true
   }
   return { looksLikeTool: true, documentParameters }
 }
