@@ -73,7 +73,7 @@ Usage
   dsh-service-check init [dir]            Which Services does this package probably need?
   dsh-service-check services [query]      Browse the Host Service catalog
   dsh-service-check links <file.md>      Check repository links in a curated list
-  dsh-service-check doctor [dir] [--json] [--quiet] [--fix]
+  dsh-service-check doctor [dir] [--json] [--quiet] [--fix] [--strict]
   dsh-service-check doctor --remote <url>  Check a repository without cloning it
   dsh-service-check templates
   dsh-service-check kinds
@@ -85,6 +85,9 @@ Options
   --fix         Repair the mechanical problems, then report the result
   --json        Print the report as JSON
   --quiet       Only exit non-zero on errors
+  --strict      Exit non-zero on warnings too. Use this in CI: a mistyped
+                ctx.tools.registr() is a warning, so plain doctor passes a plugin
+                that will throw when the line runs.
   -h, --help    Show this text
   -v, --version Print the version
 
@@ -495,6 +498,9 @@ async function runDoctor(bundles, flags) {
       if (!flags.quiet) {
         process.stdout.write(`${after.map((r) => formatReport(r)).join('\n\n')}\n`)
       }
+      if (flags.strict) {
+        return after.every((r) => r.ok && r.summary.warnings === 0) ? 0 : 1
+      }
       return after.every((r) => r.ok) ? 0 : 1
     }
 
@@ -513,6 +519,14 @@ async function runDoctor(bundles, flags) {
       process.stdout.write(`${JSON.stringify(results, null, 2)}\n`)
     } else if (!flags.quiet) {
       process.stdout.write(`${results.map((r) => formatReport(r)).join('\n\n')}\n`)
+    }
+    // `ok` means "no errors". A warning does not fail the gate by default, which
+    // is the wrong default for the one thing this tool is for: a mistyped
+    // `ctx.tools.registr()` is a warning until the line runs, so a CI job using
+    // plain `doctor` passes a plugin that will throw. `--strict` is for the case
+    // where "it will load" is not good enough.
+    if (flags.strict) {
+      return results.every((r) => r.ok && r.summary.warnings === 0) ? 0 : 1
     }
     return results.every((r) => r.ok) ? 0 : 1
 }

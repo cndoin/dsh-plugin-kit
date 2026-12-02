@@ -78,7 +78,7 @@ subcommand and flags work in all of them.
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.27.1
+github:cndoin/dsh-service-check#v0.28.0
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
@@ -161,6 +161,11 @@ my-plugin/
 
 Walks `dir` (default `.`), finds every package that declares `dsh.bundle`, and reports problems.
 Exits non-zero when any bundle has an error, so it works as a CI gate.
+
+Add `--strict` to fail on warnings too. That matters more than it sounds: the typo
+this tool exists to catch — `ctx.tools.registr()` — is a warning, because the plugin
+does load and fails only when that line runs. A CI job using plain `doctor` passes
+it. Use `--strict` when "it loads" is not the bar you want.
 
 ```
 $ dsh-service-check doctor .

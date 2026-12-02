@@ -2,9 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { scaffold } from '../src/scaffold.js'
 
 /**
  * The command line as a program, not as a module.
@@ -175,4 +177,35 @@ test('a failed remote leaves no temporary directory behind', async () => {
 
   const after = (await readdir(tmpdir())).filter((n) => n.startsWith('dsc-remote-'))
   assert.equal(after.length, before.length, `left behind: ${after.filter((n) => !before.includes(n))}`)
+})
+
+test('--strict fails on a warning, because a typo is a warning', async () => {
+  // The headline claim is that a mistyped ctx.tools.registr() is caught before the
+  // plugin is installed. It is reported as a warning, and plain doctor exits 0, so
+  // a CI job using it would pass a plugin that throws at the call site.
+  //
+  // The fixture is built from `new` rather than hand-written: a hand-made bundle
+  // carries optional-metadata warnings of its own, which would make the clean case
+  // fail --strict for the wrong reason.
+  const dir = mkdtempSync(join(tmpdir(), 'dsc-strict-'))
+  try {
+    const target = join(dir, 'ok-bundle')
+    await scaffold(target, { kind: 'tool', id: 'ok-bundle', name: 'ok-bundle' })
+
+    const clean = run(['doctor', target, '--strict'])
+    assert.equal(clean.code, 0, `a scaffolded bundle must pass --strict\n${clean.stdout}`)
+
+    const source = join(target, 'index.js')
+    const original = readFileSync(source, 'utf8')
+    writeFileSync(source, original.replace('ctx.tools.register', 'ctx.tools.registr'))
+
+    const plain = run(['doctor', target])
+    assert.equal(plain.code, 0, 'a warning alone does not fail the default gate')
+
+    const strict = run(['doctor', target, '--strict'])
+    assert.equal(strict.code, 1, '--strict must fail when a warning is present')
+    assert.match(strict.stdout, /service\/unknown-method/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
