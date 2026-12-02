@@ -155,6 +155,69 @@ export function extractServiceCalls(source) {
 }
 
 /**
+ * Blank out comments while preserving every offset.
+ *
+ * A JSDoc line that mentions `ctx.tools.register` is not a call, so comments must
+ * go before matching. They must go *without shifting the string*: the caller
+ * matches against the stripped text and then slices the original, so a shorter
+ * result would point at the wrong place. Each removed character is replaced by a
+ * space, keeping newlines so line numbers stay correct too.
+ *
+ * A regular expression cannot do this safely — `//` appears inside string
+ * literals such as `'https://…'` — so this walks the source once.
+ *
+ * @param {string} source - module text.
+ * @returns {string} the same length, with comment characters replaced by spaces.
+ */
+function stripComments(source) {
+  const out = [...source]
+  let i = 0
+  let quote = null
+  while (i < source.length) {
+    const ch = source[i]
+    const next = source[i + 1]
+    if (quote !== null) {
+      if (ch === '\\') {
+        i += 2
+        continue
+      }
+      if (ch === quote) quote = null
+      i++
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch
+      i++
+      continue
+    }
+    if (ch === '/' && next === '/') {
+      while (i < source.length && source[i] !== '\n') {
+        out[i] = ' '
+        i++
+      }
+      continue
+    }
+    if (ch === '/' && next === '*') {
+      out[i] = ' '
+      out[i + 1] = ' '
+      i += 2
+      while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] !== '\n' && source[i] !== '\r') out[i] = ' '
+        i++
+      }
+      if (i < source.length) {
+        out[i] = ' '
+        out[i + 1] = ' '
+        i += 2
+      }
+      continue
+    }
+    i++
+  }
+  return out.join('')
+}
+
+/**
  * Tool registrations in a source file, and whether each declares `output`.
  *
  * `ctx.tools.register()` validates the definition before doing anything else:
@@ -166,41 +229,72 @@ export function extractServiceCalls(source) {
  * hard failure with a clear message, but it only appears on a running Host; a
  * source check can point at the line first.
  *
- * The scan is deliberately shallow: it finds `ctx.tools.register({ ... })` and
- * looks for an `output` key inside that object literal. Anything it cannot read
- * — a variable instead of a literal, a spread, a re-export — is skipped rather
- * than guessed at.
+ * The scan is deliberately shallow and errs toward silence. Three shapes appear
+ * in the community plugins that were run through it, none of which this file can
+ * judge:
+ *
+ *   ctx.tools.register({ ...definition, execute })   spread
+ *   ctx.tools.register(createTool(deps))             factory
+ *   * `ctx.tools.register` definition.               mention in a doc comment
+ *
+ * All three were reported as missing output before; every one was a false
+ * positive on a plugin that declares it.
  *
  * @param {string} source - module text.
  * @returns {{declaresOutput: boolean, looksLikeTool: boolean}} what was found.
  */
 export function inspectToolRegistrations(source) {
-  const registrations = [...source.matchAll(/ctx\.tools\.register\s*\(\s*(?:[\w$]+\(\s*)?\{/g)]
-  if (registrations.length === 0) return { looksLikeTool: false, declaresOutput: true }
+  // Strip comments first: a JSDoc line mentioning the call is not a call.
+  const code = stripComments(source)
+  const anchors = [...code.matchAll(/ctx\.tools\.register\s*\(/g)]
+  if (anchors.length === 0) return { looksLikeTool: false, declaresOutput: true }
+
   let allDeclare = true
-  for (const match of registrations) {
-    // Walk the object literal from its opening brace to the matching close.
-    const open = source.indexOf('{', match.index)
-    let depth = 0
-    let end = -1
-    for (let i = open; i < source.length; i++) {
-      const ch = source[i]
-      if (ch === '{') depth++
-      else if (ch === '}') {
-        depth--
-        if (depth === 0) {
-          end = i
-          break
-        }
-      }
-    }
-    if (end === -1) continue // unbalanced in this file; do not guess
-    const body = source.slice(open, end)
-    // An `output:` key anywhere in the literal. A nested occurrence would only
-    // suppress the warning, which is the safe direction for a heuristic.
+  for (const anchor of anchors) {
+    // Only one shape is judged: a literal passed straight to register().
+    //
+    //   register({ name, output, execute })        judged
+    //
+    // Everything else is skipped, because this file cannot tell a factory whose
+    // result declares output from one that does not, and guessing produced four
+    // false errors on plugins that were correct:
+    //
+    //   register(def({ ... }))          a compiler wrapper
+    //   register(createTool({ deps }))  a factory: this { is the dependency bag
+    //   register(prebuiltVariable)      already built
+    const rest = code.slice(anchor.index + anchor[0].length)
+    if (!/^\s*\{/.test(rest)) continue
+
+    const open = code.indexOf('{', anchor.index + anchor[0].length)
+    if (open === -1) continue
+    const close = matchBrace(code, open)
+    if (close === -1) continue
+    const body = code.slice(open, close)
+
+    // A spread means the definition is assembled elsewhere.
+    if (/(?:^|[\n{,;])\s*\.\.\./.test(body)) continue
     if (!/(?:^|[\n{,;])\s*output\s*:/.test(body)) allDeclare = false
   }
   return { looksLikeTool: true, declaresOutput: allDeclare }
+}
+
+/**
+ * Index of the brace that closes the one at `open`, or -1 when unbalanced.
+ * @param {string} text - source to scan.
+ * @param {number} open - index of an opening brace.
+ * @returns {number} the matching close, or -1.
+ */
+function matchBrace(text, open) {
+  if (open === -1) return -1
+  let depth = 0
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '{') depth++
+    else if (text[i] === '}') {
+      depth--
+      if (depth === 0) return i
+    }
+  }
+  return -1
 }
 
 /**
@@ -222,14 +316,18 @@ export function inspectToolRegistrations(source) {
  * @returns {{looksLikeTool: boolean, documentParameters: boolean}} what was found.
  */
 export function inspectParameterShape(source) {
-  const registrations = [...source.matchAll(/ctx\.tools\.register\s*\(\s*(?:[\w$]+\(\s*)?\{/g)]
+  // Same comment handling as inspectToolRegistrations: a mention inside a doc
+  // comment is not a registration, and the offsets must stay aligned so the
+  // object walk reads the original text.
+  const code = stripComments(source)
+  const registrations = [...code.matchAll(/ctx\.tools\.register\s*\(\s*(?:[\w$]+\(\s*)?\{/g)]
   if (registrations.length === 0) return { looksLikeTool: false, documentParameters: false }
   let documentParameters = false
   for (const match of registrations) {
-    const open = source.indexOf('{', match.index)
+    const open = code.indexOf('{', match.index)
     let depth = 0
     let end = -1
-    for (let i = open; i < source.length; i++) {
+    for (let i = open; i < code.length; i++) {
       const ch = source[i]
       if (ch === '{') depth++
       else if (ch === '}') {
@@ -241,7 +339,7 @@ export function inspectParameterShape(source) {
       }
     }
     if (end === -1) continue
-    const body = source.slice(open, end)
+    const body = code.slice(open, end)
     // `parameters: {` followed by a `type:` or `properties:` key at the top level
     // of that literal. A property map names properties, never `type`.
     const paramsAt = body.search(/(?:^|[\n{,;])\s*parameters\s*:\s*\{/)

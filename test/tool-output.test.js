@@ -98,3 +98,40 @@ ctx.tools.register({ name: 'b' })
 `)
   assert.equal(result.declaresOutput, false)
 })
+
+test('a registration that cannot be judged is skipped, not failed', () => {
+  // Four false errors came from guessing. Each of these registers a correct
+  // tool, and none can be read by this file alone.
+  const shapes = {
+    'compiler wrapper': `ctx.tools.register(def({\n  name: 'x',\n  output: OUTPUT,\n}))`,
+    'factory call': `ctx.tools.register(createTool({ controller, guidance }))`,
+    'prebuilt variable': `ctx.tools.register(pluginTool)`,
+    'spread': `ctx.tools.register({ ...definition, execute: async () => 1 })`,
+  }
+  for (const [label, source] of Object.entries(shapes)) {
+    const result = inspectToolRegistrations(source)
+    assert.equal(result.declaresOutput, true, `must not report ${label}: ${JSON.stringify(result)}`)
+  }
+})
+
+test('a doc comment mentioning the call is not a registration', () => {
+  const result = inspectToolRegistrations(' * @returns {object} `ctx.tools.register` definition.\n')
+  assert.equal(result.looksLikeTool, false)
+})
+
+test('a direct literal without output is still reported', () => {
+  const result = inspectToolRegistrations(`ctx.tools.register({\n  name: 'x',\n  execute: async () => 1,\n})`)
+  assert.equal(result.looksLikeTool, true)
+  assert.equal(result.declaresOutput, false)
+})
+
+test('comment stripping preserves offsets', async () => {
+  // The first version shortened the text, so the object walk used stale indices
+  // and read the wrong bytes - which turned into a silent internal error.
+  const { createToolCompiler } = await import('../src/define-tool.js')
+  void createToolCompiler
+  const withComment = `// ctx.tools.register({ name: 'ghost' })\nctx.tools.register({\n  name: 'real',\n  output: O,\n})\n`
+  const result = inspectToolRegistrations(withComment)
+  assert.equal(result.looksLikeTool, true)
+  assert.equal(result.declaresOutput, true)
+})

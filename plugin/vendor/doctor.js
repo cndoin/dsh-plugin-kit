@@ -516,13 +516,19 @@ export async function checkBundle(dir, io) {
   }
 
   // --- display metadata --------------------------------------------------
+  // Optional, not expected. Every official bundle -- dsh-base, dsh-web-app,
+  // dsh-headless -- ships without a locale export, and 24 of 40 community
+  // plugins sampled did the same. As a warning this fired on more than half the
+  // ecosystem including the Host's own packages, which makes a "warning" the
+  // reader learns to scroll past. It matters only for a bundle that ships locale
+  // files at all, and that case is reported separately below.
   if (manifest?.dsh?.bundle && !manifest.exports?.['./locale/*.json']) {
     diagnostics.push(
       diagnostic(
-        SEVERITY.warn,
+        SEVERITY.info,
         'meta/locale-export',
         'no "./locale/*.json" export',
-        'Plugin Manager reads meta.title and meta.description from exported locale files.',
+        'Optional. Plugin Manager shows a localized title and description when a bundle exports locale files; without one it falls back to the package name.',
       ),
     )
   } else if (manifest?.dsh?.bundle) {
@@ -599,8 +605,21 @@ export async function checkBundle(dir, io) {
   // --- Service usage against the bundled catalog -------------------------
   const entry = resolveEntryModule(dir, manifest)
   if (entry && !entry.built) {
+    // Read separately from the checks. Wrapping both in one try turned an
+    // internal error into `service/read: could not read the entry module`, which
+    // reads like a missing file and is filed at info — a crash disguised as a
+    // note. A genuine read failure is reported here; anything thrown by the
+    // checks below propagates, so a bug in this tool is never silent.
+    let source
     try {
-      const source = await readFile(entry.path, 'utf8')
+      source = await readFile(entry.path, 'utf8')
+    } catch (error) {
+      diagnostics.push(
+        diagnostic(SEVERITY.info, 'service/read', `could not read the entry module: ${error.message}`),
+      )
+      source = null
+    }
+    if (source !== null) {
       let catalog = null
       try {
         catalog = await loadCatalog()
@@ -662,10 +681,6 @@ export async function checkBundle(dir, io) {
           )
         }
       }
-    } catch (error) {
-      diagnostics.push(
-        diagnostic(SEVERITY.info, 'service/read', `could not read the entry module: ${error.message}`),
-      )
     }
   }
 
