@@ -85,6 +85,22 @@ function exportsApply(source) {
   return false
 }
 
+/**
+ * Whether a package-relative path is where a build writes, rather than source.
+ *
+ * A bundle that compiles before publishing points `exports` at its output, so the
+ * file is absent from a git checkout and that is not a defect. Treating every
+ * absent file that way hid a misspelled client entry; this narrows the exemption
+ * to the directories builds actually use.
+ *
+ * @param {string} target - a package-relative path.
+ * @returns {boolean} true when the path is plausibly generated.
+ */
+function isLikelyBuildOutput(target) {
+  const first = String(target).replace(/^\.\//, '').split('/')[0]
+  return ['dist', 'build', 'lib', 'out', 'esm', 'cjs', '.output'].includes(first)
+}
+
 function diagnostic(severity, rule, message, hint) {
   return hint ? { severity, rule, message, hint } : { severity, rule, message }
 }
@@ -470,14 +486,27 @@ export async function checkBundle(dir, io) {
       // Same distinction as row/entry: a client half that builds to `lib/` is
       // absent from the checkout and present in the published package. It is
       // only a defect when the subpath points at nothing that will ever exist.
+      //
+      // "Will never exist" means the path is not a build output — it is not
+      // inside a directory a build would produce, and `files` does not publish
+      // it either. Reporting every absent client file as info silently accepted
+      // a bundle whose client entry was simply misspelled.
       const target = exportTarget(manifest.exports['./client'])
+      const buildOutput = isLikelyBuildOutput(target)
       diagnostics.push(
-        diagnostic(
-          SEVERITY.info,
-          'client/file-built',
-          `client entry "${target}" is not in this checkout`,
-          'The client half is built output — run the package build to check it.',
-        ),
+        buildOutput
+          ? diagnostic(
+              SEVERITY.info,
+              'client/file-built',
+              `client entry "${target}" is not in this checkout`,
+              'The client half is built output — run the package build to check it.',
+            )
+          : diagnostic(
+              SEVERITY.error,
+              'client/file',
+              `client entry "${target}" does not exist and is not build output`,
+              'exports["./client"] must name a file that ships. A build writes to dist/, build/ or lib/.',
+            ),
       )
     } else if (rows.length === 0) {
       diagnostics.push(

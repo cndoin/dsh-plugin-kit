@@ -366,11 +366,14 @@ than an empty baseline — treating it as empty would report every known link as
 - `dsh.bundle.patch` is absent, or names a file that does not exist
 - the patch is not valid YAML, is not a sequence, or is malformed enough to abort composition
 - a row has no `id`, or two rows share one
-- a row has no `name`, or its `name` is a path rather than a package specifier
-- a row that points at this package does not resolve to a module exporting `apply` or a default class
+- a row has no `name`, or its `name` is an absolute path rather than a specifier
+- a relative row `name` (`./lib/plugin.js`) that resolves to no file in the package
+- a row that points at this package does not resolve to a module exporting `apply` or a default
 - `dsh.client` is declared without `exports["./client"]`, or that file is missing
 - `meta.detail` escapes the package, is missing, or exceeds 1 MiB
 - a locale file is not valid JSON
+- `ctx.tools.register()` without an `output` declaration — the registry throws at load
+- `parameters` written as a JSON Schema document instead of a property map — also throws
 
 **Warnings** — it loads, but not the way you expect.
 
@@ -382,6 +385,66 @@ than an empty baseline — treating it as empty would report every known link as
 - a `ctx.<service>` used but missing from `export const inject`
 - an injected name that is not a Host Service in the bundled catalog
 - `ctx.<service>.<method>()` where the catalog does not record that method
+
+### Rule names
+
+Every diagnostic carries the rule that produced it, so a CI annotation says what
+to look at rather than only that something is wrong.
+
+| rule | severity | fires when |
+| --- | --- | --- |
+| `manifest/read` | error | `package.json` is absent or is not valid JSON |
+| `manifest/name` | error | no `name`, or not a usable package name |
+| `manifest/version` | error | no `version` |
+| `manifest/type` | error | `type` is not `module` |
+| `bundle/patch` | error | `dsh.bundle.patch` missing or malformed as a declaration |
+| `bundle/patch-missing` | error | the declared patch file is not in the package |
+| `bundle/patch-syntax` | error | the patch is not parseable YAML |
+| `bundle/patch-shape` | error | the patch is not a top-level sequence |
+| `bundle/patch-empty` | warning | the patch inserts no rows |
+| `bundle/patch-layers` | info | `dsh.bundle.patch` is a list; says how many layers |
+| `bundle/patch-row` | error | a patch entry is not a row or a known operation |
+| `bundle/patch-operation` | warning | an operation is none of insert / override / remove |
+| `row/id` | error | a row has no `id` |
+| `row/id-duplicate` | error | two rows share one `id` |
+| `row/name` | error | a row has no `name` |
+| `row/name-shape` | error | the `name` is an absolute path rather than a specifier |
+| `row/name-relative` | error | a relative `name` resolves to no file in the package |
+| `row/entry` | error | the entry module is missing |
+| `row/entry-built` | info | the entry is build output that is not in the checkout |
+| `row/entry-esm` | error | the entry exports neither `apply` nor a default |
+| `client/platform` | error | `dsh.client.platform` is not `web` |
+| `client/export` | error | `dsh.client` is declared without `exports["./client"]` |
+| `client/file` | error | the client file is missing |
+| `client/file-built` | info | the client file is build output absent from a checkout |
+| `client/no-host-row` | warning | a client half without a host row |
+| `meta/title` | warning | no `meta.title` |
+| `meta/description` | warning | no `meta.description` |
+| `meta/locale-export` | warning | no `./locale/*.json` export |
+| `meta/locale-en` | warning | no English locale file |
+| `meta/locale-json` | error | a locale file is not valid JSON |
+| `meta/icon` | warning | no exported icon |
+| `meta/icon-missing` | error | `exports["./icon"]` is declared but the file is absent |
+| `meta/icon-unpublished` | warning | the icon exists but `files` would not publish it |
+| `meta/detail-missing` | error | `meta.detail` points at nothing |
+| `meta/detail-escape` | error | `meta.detail` escapes the package |
+| `meta/detail-size` | error | `meta.detail` exceeds 1 MiB |
+| `service/read` | error | the entry module cannot be read |
+| `service/inject-missing` | warning | `ctx.<service>` used but not in `export const inject` |
+| `service/catalog` | warning | an injected name is not a Host Service |
+| `service/inject-unknown` | warning | `export const inject` names something the catalog does not know |
+| `service/catalog-stale` | info | the bundled catalog predates the installed Harness |
+| `service/unknown-method` | warning | `<method>` is not recorded for that Service |
+| `tool/output-missing` | error | `ctx.tools.register()` without an `output` declaration |
+| `tool/parameters-shape` | error | `parameters` is a JSON Schema document, not a property map |
+
+The two `built` rules are **info**, not errors. They say a path resolves to build
+output that is not in the checkout, which is normal for a package that compiles
+before publishing. Reporting them as missing files was a false positive on three
+real plugins in this catalogue.
+
+The two `tool/` rules are errors because the registry throws on both, so the
+plugin never mounts. They were added after this project's own tools hit them.
 
 ### Service checks
 
