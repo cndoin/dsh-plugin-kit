@@ -155,6 +155,55 @@ export function extractServiceCalls(source) {
 }
 
 /**
+ * Tool registrations in a source file, and whether each declares `output`.
+ *
+ * `ctx.tools.register()` validates the definition before doing anything else:
+ *
+ *   throw new TypeError(`tool "${name}" must declare output { schema, render, presentationMeta? }`)
+ *   -- packages/core/tools/src/entries.ts, assertToolDefinition
+ *
+ * So a tool without one throws at load and the plugin never mounts. That is a
+ * hard failure with a clear message, but it only appears on a running Host; a
+ * source check can point at the line first.
+ *
+ * The scan is deliberately shallow: it finds `ctx.tools.register({ ... })` and
+ * looks for an `output` key inside that object literal. Anything it cannot read
+ * — a variable instead of a literal, a spread, a re-export — is skipped rather
+ * than guessed at.
+ *
+ * @param {string} source - module text.
+ * @returns {{declaresOutput: boolean, looksLikeTool: boolean}} what was found.
+ */
+export function inspectToolRegistrations(source) {
+  const registrations = [...source.matchAll(/ctx\.tools\.register\s*\(\s*\{/g)]
+  if (registrations.length === 0) return { looksLikeTool: false, declaresOutput: true }
+  let allDeclare = true
+  for (const match of registrations) {
+    // Walk the object literal from its opening brace to the matching close.
+    const open = source.indexOf('{', match.index)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < source.length; i++) {
+      const ch = source[i]
+      if (ch === '{') depth++
+      else if (ch === '}') {
+        depth--
+        if (depth === 0) {
+          end = i
+          break
+        }
+      }
+    }
+    if (end === -1) continue // unbalanced in this file; do not guess
+    const body = source.slice(open, end)
+    // An `output:` key anywhere in the literal. A nested occurrence would only
+    // suppress the warning, which is the safe direction for a heuristic.
+    if (!/(?:^|[\n{,;])\s*output\s*:/.test(body)) allDeclare = false
+  }
+  return { looksLikeTool: true, declaresOutput: allDeclare }
+}
+
+/**
  * Compare a plugin's Service usage against the catalog.
  *
  * @param {string} source Plugin entry module source.

@@ -100,7 +100,8 @@ export function apply(ctx, config) {
         const head = `${results.length} bundle(s), ${failed} with errors`
         return text(`${head}\n\n${results.map(formatReport).join('\n\n')}`)
       },
-    }),
+    
+      output: OUTPUT,}),
   )
 
   ctx.effect(() =>
@@ -143,7 +144,8 @@ export function apply(ctx, config) {
         const tail = matched.length > shown.length ? `\n\n… ${matched.length - shown.length} more, narrow the query` : ''
         return text(`${header}\n\n${body}${tail}`)
       },
-    }),
+    
+      output: OUTPUT,}),
   )
 
   ctx.effect(() =>
@@ -174,7 +176,8 @@ export function apply(ctx, config) {
           `${lines.join('\n\n')}\n\n${declared}\n\n${sketches.map((s) => s.snippet).join('\n')}`,
         )
       },
-    }),
+    
+      output: OUTPUT,}),
   )
 
   ctx.effect(() =>
@@ -196,7 +199,8 @@ export function apply(ctx, config) {
           ].join('\n'),
         )
       },
-    }),
+    
+      output: OUTPUT,}),
   )
 }
 

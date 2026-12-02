@@ -22,8 +22,9 @@ export function apply(ctx, config) {
       },
       async execute(args) {
         const who = args?.who ?? 'world'
-        return { content: [{ type: 'text', text: `${config.greeting}, ${who}` }] }
+        return { text: `${config.greeting}, ${who}` }
       },
-    }),
+    
+      output: OUTPUT,}),
   )
 }

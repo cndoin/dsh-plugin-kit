@@ -117,7 +117,21 @@ export function apply(ctx, config) {
       },
       async execute(args) {
         const who = args?.who ?? 'world'
-        return { content: [{ type: 'text', text: \`\${config.greeting}, \${who}\` }] }
+        // Return the canonical value declared by output.schema — not content.
+        // The executor projects it through output.render.
+        return { text: config.greeting + ', ' + who }
+      },
+      // Mandatory. ctx.tools.register() validates this before anything else:
+      //   throw new TypeError('tool "<name>" must declare output { schema, render, presentationMeta? }')
+      // (packages/core/tools/src/entries.ts, assertToolDefinition)
+      output: {
+        schema: {
+          type: 'object',
+          properties: { text: { type: 'string' } },
+          required: ['text'],
+          additionalProperties: false,
+        },
+        render: (args, value) => [{ type: 'text', text: value.text }],
       },
     }),
   )

@@ -22,7 +22,27 @@ export const name = 'dsh-service-check'
 export const inject = ['tools']
 
 function text(value) {
-  return { content: [{ type: 'text', text: value }] }
+  return { text: value }
+}
+
+/**
+ * The output declaration every registration needs.
+ *
+ * ctx.tools.register() validates this before anything else and throws when it is
+ * absent:
+ *   TypeError: tool "<name>" must declare output { schema, render, presentationMeta? }
+ * (packages/core/tools/src/entries.ts, assertToolDefinition)
+ *
+ * execute() returns the canonical value; render projects it to model content.
+ */
+const OUTPUT = {
+  schema: {
+    type: 'object',
+    properties: { text: { type: 'string' } },
+    required: ['text'],
+    additionalProperties: false,
+  },
+  render: (_args, value) => [{ type: 'text', text: value.text }],
 }
 
 export async function apply(ctx) {
@@ -71,7 +91,8 @@ export async function apply(ctx) {
       }
       return text(lines.join('\n'))
     },
-  })
+  
+    output: OUTPUT,})
 
   ctx.tools.register({
     name: 'dsh_service_lookup',
@@ -99,7 +120,8 @@ export async function apply(ctx) {
       lines.push('', `Catalog captured from DSH ${catalog.dshVersion} on ${catalog.capturedAt}.`)
       return text(lines.join('\n'))
     },
-  })
+  
+    output: OUTPUT,})
 
   ctx.tools.register({
     name: 'dsh_inject_suggest',
@@ -129,7 +151,8 @@ export async function apply(ctx) {
         lines.push(sketchFor([key], catalog))
       }
       return text(lines.join('\n'))    },
-  })
+  
+    output: OUTPUT,})
 
   ctx.tools.register({
     name: 'dsh_catalog_status',
@@ -147,5 +170,6 @@ export async function apply(ctx) {
         ].join('\n'),
       )
     },
-  })
+  
+    output: OUTPUT,})
 }

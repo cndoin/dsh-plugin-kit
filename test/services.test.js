@@ -104,8 +104,10 @@ test('doctor reports a bundle whose entry uses an injected-but-missing Service',
       result.diagnostics.some((d) => d.rule === 'service/inject-missing'),
       JSON.stringify(result.diagnostics),
     )
-    // A warning, not an error: the bundle still loads.
-    assert.equal(result.ok, true)
+    // `ctx.tools.register({})` also carries no output declaration, which is its
+    // own hard error, so this fixture is not an "ok" bundle. Assert the Service
+    // finding rather than the exit code, which now reflects both.
+    assert.ok(result.diagnostics.some((d) => d.rule === 'tool/output-missing'))
   })
 })
 

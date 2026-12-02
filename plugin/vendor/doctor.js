@@ -11,7 +11,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { checkServices, loadCatalog, resolveEntryModule } from './services.js'
+import { checkServices, inspectToolRegistrations, loadCatalog, resolveEntryModule } from './services.js'
 import { detectDshVersion, compareCatalog } from './version.js'
 
 export const SEVERITY = { error: 'error', warn: 'warn', info: 'info' }
@@ -582,6 +582,23 @@ export async function checkBundle(dir, io) {
       }
       if (catalog) {
         for (const item of checkServices(source, catalog)) diagnostics.push(item)
+
+        // A tool registration without `output` throws at load:
+        //   TypeError: tool "<name>" must declare output { schema, render, presentationMeta? }
+        // (packages/core/tools/src/entries.ts). Nothing else here would notice,
+        // because the module parses and exports apply() perfectly well.
+        const tools = inspectToolRegistrations(source)
+        if (tools.looksLikeTool && !tools.declaresOutput) {
+          diagnostics.push(
+            diagnostic(
+              SEVERITY.error,
+              'tool/output-missing',
+              'ctx.tools.register() is called without an output declaration',
+              'The Host throws at load: "must declare output { schema, render, presentationMeta? }". ' +
+                'execute() returns the canonical value; output.render projects it to content.',
+            ),
+          )
+        }
 
         // The catalog is a snapshot. Say so when it does not match the release
         // the author is actually running, instead of letting a stale snapshot
