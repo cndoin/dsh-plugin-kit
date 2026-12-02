@@ -50,11 +50,21 @@ test('rejects tabs used for indentation', () => {
 })
 
 test('rejects an unsupported YAML tag with the line number', () => {
-  assert.throws(() => parseYaml(`- insert:\n    - id: !!js foo\n`), (error) => {
+  // `!!js` is supported (the DSH patch language uses it), so this uses a tag
+  // that has no meaning in a patch rather than the one the Host itself writes.
+  assert.throws(() => parseYaml(`- insert:\n    - id: !!python/object foo\n`), (error) => {
     assert.ok(error instanceof YamlError)
     assert.equal(error.line, 2)
     return true
   })
+})
+
+test('!!js keeps its expression instead of throwing', () => {
+  // profile.ts: "a top-level YAML array of loader patch entries (...;
+  // `!!js` expressions allowed)". Rejecting it failed every real bundle that
+  // uses a conditional patch, which is most of the interesting ones.
+  assert.deepEqual(parseYaml('a: !!js ctx.x !== undefined'), { a: { __js: 'ctx.x !== undefined' } })
+  assert.deepEqual(parseYaml('a: !!js "1 + 1"'), { a: { __js: '1 + 1' } })
 })
 
 test('an empty document is null', () => {

@@ -187,21 +187,56 @@ export async function checkBundle(dir, io) {
   }
 
   // --- bundle declaration ------------------------------------------------
-  const patchRel = manifest?.dsh?.bundle?.patch
-  if (!patchRel || typeof patchRel !== 'string') {
+  // `dsh.bundle.patch` is either one file or an ordered list of files:
+  //
+  //   const declared = typeof bundle.patch === 'string' ? [bundle.patch] : bundle.patch
+  //   if (!Array.isArray(declared) || !declared.every(f => typeof f === 'string'))
+  //     throw new Error('dsh.bundle.patch must be a file path or a list of file paths')
+  //
+  // (deepseek-ai/deepseek-harness, packages/boot/app-boot/src/profile.ts, bundlePatchFiles.)
+  // Reading only the string form rejected valid bundles and then crashed on them.
+  const declaredPatch = manifest?.dsh?.bundle?.patch
+  const patchFiles =
+    typeof declaredPatch === 'string'
+      ? [declaredPatch]
+      : Array.isArray(declaredPatch)
+        ? declaredPatch.filter((entry) => typeof entry === 'string')
+        : []
+  // A list with a non-string in it is malformed, not a shorter valid list: the
+  // Host throws on it (`declared.every(file => typeof file === 'string')`), so
+  // silently dropping the entry would report a bundle as fine that refuses to load.
+  const shapeless =
+    declaredPatch !== undefined &&
+    !(typeof declaredPatch === 'string') &&
+    !(Array.isArray(declaredPatch) && declaredPatch.length > 0 && patchFiles.length === declaredPatch.length)
+
+  if (patchFiles.length === 0 || shapeless) {
     diagnostics.push(
       diagnostic(
         SEVERITY.error,
         'bundle/patch',
-        'package.json does not declare dsh.bundle.patch',
+        shapeless
+          ? 'dsh.bundle.patch is neither a file path nor a list of file paths'
+          : 'package.json does not declare dsh.bundle.patch',
         'Without it DSH treats the package as an ordinary dependency, not a bundle.',
+      ),
+    )
+  } else if (patchFiles.length > 1) {
+    // Not a problem; recorded because it changes how the layer stack composes
+    // and is easy to miss when reading the manifest.
+    diagnostics.push(
+      diagnostic(
+        SEVERITY.info,
+        'bundle/patch-layers',
+        `bundle declares ${patchFiles.length} patch files, applied in order`,
+        'A profile stacks every listed file in the order written.',
       ),
     )
   }
 
   // --- patch contents ----------------------------------------------------
   const rows = []
-  if (patchRel) {
+  for (const patchRel of patchFiles) {
     const patchPath = join(dir, patchRel)
     if (!existsSync(patchPath)) {
       diagnostics.push(
@@ -234,12 +269,23 @@ export async function checkBundle(dir, io) {
         } else {
           for (const [index, operation] of parsed.entries()) {
             const keys = Object.keys(operation ?? {})
-            if (keys.length !== 1 || !['insert', 'override', 'remove'].includes(keys[0])) {
+            // A patch entry is one of:
+            //   { insert: [...] }                   add rows
+            //   { id, ...overrides }                override an existing entry
+            //   { id, ..., remove: true }           drop an entry
+            //
+            // The override form is not single-key. The Host writes exactly
+            // `{ id, disabled }` itself and refuses to write anything else:
+            //   document.add({ id, disabled: !enabled })
+            // (deepseek-ai/deepseek-harness, packages/boot/plugin-manager/src/patch.ts,
+            // writePluginEnabled). Demanding one key rejected the file the Host produces.
+            const valid = keys.includes('insert') ? keys.length === 1 : keys.includes('id')
+            if (!valid) {
               diagnostics.push(
                 diagnostic(
                   SEVERITY.warn,
                   'bundle/patch-operation',
-                  `operation ${index + 1} has keys [${keys.join(', ')}]; expected one of insert, override, remove`,
+                  `operation ${index + 1} has keys [${keys.join(', ')}]; expected { insert }, or { id, ...overrides }, or { id, ..., remove }`,
                 ),
               )
             }
@@ -330,7 +376,18 @@ export async function checkBundle(dir, io) {
         ),
       )
     } else if (!existsSync(join(dir, manifest.exports['./client']))) {
-      diagnostics.push(diagnostic(SEVERITY.error, 'client/file', `client entry "${manifest.exports['./client']}" does not exist`))
+      // Same distinction as row/entry: a client half that builds to `lib/` is
+      // absent from the checkout and present in the published package. It is
+      // only a defect when the subpath points at nothing that will ever exist.
+      const target = manifest.exports['./client']
+      diagnostics.push(
+        diagnostic(
+          SEVERITY.info,
+          'client/file-built',
+          `client entry "${target}" is not in this checkout`,
+          'The client half is built output — run the package build to check it.',
+        ),
+      )
     } else if (rows.length === 0) {
       diagnostics.push(
         diagnostic(SEVERITY.warn, 'client/no-host-row', 'a client half is declared but the patch inserts no row'),
