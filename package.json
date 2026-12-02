@@ -1,6 +1,6 @@
 {
   "name": "dsh-service-check",
-  "version": "0.21.2",
+  "version": "0.22.0",
   "description": "Check that a DeepSeek Harness plugin injects real Host Services and calls real methods, and that a curated list's repository links still resolve.",
   "type": "module",
   "bin": {
@@ -43,7 +43,8 @@
   "scripts": {
     "test": "node --test",
     "lint:self": "node bin/dsh-service-check.js doctor test/fixtures",
-    "verify:host": "node scripts/verify-against-host.mjs"
+    "verify:host": "node scripts/verify-against-host.mjs",
+    "audit": "node scripts/audit.mjs"
   },
   "keywords": [
     "deepseek",
