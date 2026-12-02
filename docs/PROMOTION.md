@@ -2,12 +2,11 @@
 
 > ## ⚠️ 暂时不要发这三段文案
 >
-> `npx dsh-service-check` 装到的**不是这个仓库的代码**：npm 上 `dsh-service-check` 已被他人占用
-> （维护者 `sutang-vain`，版本 0.1.0，功能描述与本项目重叠）。
+> `npx dsh-service-check` 装到的**不是这个仓库的代码**：npm 上 `dsh-service-check` 目前没有人占用，只是本项目没有发布（缺 npm 账号与 token）。
 >
 > 详情与处理方案见 [BLOCKED-npm-name.md](BLOCKED-npm-name.md)。
 >
-> **在包名问题解决、并且 `npx` 确实指向本仓库之前，发出去的帖子会把人引到别人的包上。**
+> **文案里的安装方式用的是 `github:cndoin/dsh-service-check`，不是 `npx`。** `npx` 目前会 404（包名没人占用），但 git 安装路径是实测可用的——见 README 的 Install 一节。
 
 三份可直接复制的文案，按平台分布。**发不发、什么时候发，由你决定。**
 
@@ -36,22 +35,22 @@ DeepSeek Harness 没有官方插件市场，几个社区市场的元数据格式
 
 所以写了 dsh-service-check，零依赖，一条命令：
 
-  npx dsh-service-check new my-plugin --template theme
-  npx dsh-service-check doctor my-plugin
+  git clone https://github.com/cndoin/dsh-service-check && cd dsh-service-check && node bin/dsh-service-check.js new ../my-plugin --template theme
+  node bin/dsh-service-check.js doctor ../my-plugin
 
-doctor 覆盖 36 条规则：清单字段、patch 操作、插件行、client 半边、显示元数据。
+doctor 覆盖 38 条规则：清单字段、patch 操作、插件行、client 半边、显示元数据。
 退出码 0/1/2，可以直接当 CI 门禁用。
 
 几个我特意做的取舍：
 
-1. YAML 解析器是自己写的子集。我知道这违反"不造轮子"，但为了零依赖 + npx 秒装，
+1. YAML 解析器是自己写的子集。我知道这违反"不造轮子"，但为了零依赖 + clone 即可运行，
    我认为值得。代价是锚点、别名、!!js 标签会显式报错而不是静默半解析——
    与其给你一个解析了一半的 patch，不如直接告诉你哪一行不支持。
 
 2. doctor 不激活插件。所以它验证不了你依赖的 Service 在已装版本里到底存不存在。
    这是真实局限，写在 README 的 Limits 里了。
 
-158 个测试，4 个模板（theme / mcp / tool / decoration），examples/ 里有生成产物。
+167 个测试，4 个模板（theme / mcp / tool / decoration），examples/ 里有生成产物。
 
 https://github.com/cndoin/dsh-service-check
 
@@ -86,17 +85,17 @@ None are hard to find, but each one costs a doc dive plus a reinstall to confirm
 So: `dsh-service-check`. Zero dependencies, two commands.
 
 ```
-npx dsh-service-check new my-plugin --template theme
-npx dsh-service-check doctor my-plugin
+git clone https://github.com/cndoin/dsh-service-check && cd dsh-service-check && node bin/dsh-service-check.js new ../my-plugin --template theme
+node bin/dsh-service-check.js doctor ../my-plugin
 ```
 
-`doctor` covers 36 rules across the manifest, patch operations, plugin rows, the client half,
+`doctor` covers 38 rules across the manifest, patch operations, plugin rows, the client half,
 and display metadata. Exit codes are 0/1/2, so it drops straight into CI.
 
 Two deliberate tradeoffs:
 
 1. **The YAML parser is a hand-written subset.** That's normally a bad idea. I did it to keep
-   the package at zero dependencies so `npx` is instant. The cost: anchors, aliases and `!!js`
+   the package at zero dependencies so a clone runs immediately. The cost: anchors, aliases and `!!js`
    tags raise an explicit error with a line number rather than half-parsing. A half-parsed patch
    is worse than a refusal.
 
@@ -104,7 +103,7 @@ Two deliberate tradeoffs:
    exists in your installed DSH version. That limitation is stated in the README rather than
    papered over.
 
-158 tests, 4 templates (theme / mcp / tool / decoration), and `examples/` holds the generated
+167 tests, 4 templates (theme / mcp / tool / decoration), and `examples/` holds the generated
 output so you can read it without running anything.
 
 https://github.com/cndoin/dsh-service-check
@@ -137,16 +136,16 @@ meta.title and Plugin Manager displays your package name where a title belongs.
 dsh-service-check generates a bundle that already satisfies those contracts, and checks an existing
 one before you install it.
 
-    npx dsh-service-check new my-plugin --template theme
-    npx dsh-service-check doctor my-plugin
+    git clone https://github.com/cndoin/dsh-service-check && cd dsh-service-check && node bin/dsh-service-check.js new ../my-plugin --template theme
+    node bin/dsh-service-check.js doctor ../my-plugin
 
-36 rules across the manifest, patch operations, plugin rows, the client half and display metadata.
+38 rules across the manifest, patch operations, plugin rows, the client half and display metadata.
 Exit codes 0/1/2, usable as a CI gate.
 
 Two things worth flagging rather than burying:
 
 The YAML parser is a hand-written subset of what a patch can express. I'd normally reach for a
-library, but keeping the package dependency-free is what makes npx instant, and the patch
+library, but keeping the package dependency-free is what makes a clone runnable with no install step, and the patch
 language is small and closed. Unsupported constructs — anchors, aliases, !!js tags — raise an
 error with a line number instead of producing a half-parsed patch.
 
@@ -154,7 +153,7 @@ doctor checks structure and metadata; it does not activate the plugin. So it can
 Service name you depend on actually exists in your installed DSH version. That's a real gap and
 it's written into the README's Limits section.
 
-158 tests, 4 templates, and examples/ contains four generated bundles so the output is readable
+167 tests, 4 templates, and examples/ contains four generated bundles so the output is readable
 without running the generator.
 
 https://github.com/cndoin/dsh-service-check
