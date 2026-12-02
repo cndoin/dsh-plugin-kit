@@ -20,6 +20,27 @@ function diagnostic(severity, rule, message, hint) {
   return hint ? { severity, rule, message, hint } : { severity, rule, message }
 }
 
+/**
+ * Whether an npm `files` list publishes a given package-relative path.
+ *
+ * npm matches by prefix, so "locale" publishes locale/en.json and "assets/icon.png"
+ * publishes exactly that file. Paths outside the list are dropped from the tarball
+ * without any warning, which is how an export can exist in the repository and be
+ * absent from the installed package.
+ *
+ * @param {string[]} files - the manifest's `files` entries
+ * @param {string} target - a "./"-prefixed or bare package-relative path
+ * @returns {boolean}
+ */
+function coversPath(files, target) {
+  const normalize = (value) => value.replace(/^\.\//, '').replace(/\/+$/, '')
+  const wanted = normalize(target)
+  return files.some((entry) => {
+    const rule = normalize(entry)
+    return wanted === rule || wanted.startsWith(`${rule}/`)
+  })
+}
+
 async function readJson(file) {
   const text = await readFile(file, 'utf8')
   return JSON.parse(text)
@@ -346,10 +367,36 @@ export async function checkBundle(dir, io) {
         diagnostics.push(diagnostic(SEVERITY.error, 'meta/locale-json', `locale/en.json is not valid JSON: ${error.message}`))
       }
     }
-    if (!manifest.exports?.['./icon'] && !manifest.icon) {
+    const iconExport = manifest.exports?.['./icon']
+    if (!iconExport && !manifest.icon) {
       diagnostics.push(
         diagnostic(SEVERITY.warn, 'meta/icon', 'no icon is exported', 'Plugin Manager falls back to generic artwork.'),
       )
+    } else if (typeof iconExport === 'string') {
+      // An export that points at a file which is not there is worse than no
+      // export: the manifest advertises artwork that the published tarball will
+      // not contain, and the failure only shows up once someone installs it.
+      // `files` is checked too, since npm silently drops anything not listed.
+      const target = join(dir, iconExport)
+      if (!existsSync(target)) {
+        diagnostics.push(
+          diagnostic(
+            SEVERITY.error,
+            'meta/icon-missing',
+            `exports["./icon"] points at ${iconExport}, which does not exist`,
+            'Add the file, or remove the export so Plugin Manager falls back to generic artwork.',
+          ),
+        )
+      } else if (Array.isArray(manifest.files) && !coversPath(manifest.files, iconExport)) {
+        diagnostics.push(
+          diagnostic(
+            SEVERITY.warn,
+            'meta/icon-unpublished',
+            `exports["./icon"] is ${iconExport}, but "files" does not publish it`,
+            `npm drops anything not listed, so an installed copy has no icon. Add ${iconExport} to "files".`,
+          ),
+        )
+      }
     }
   }
 
