@@ -31,16 +31,18 @@ function text(value) {
  * ctx.tools.register() validates this before anything else and throws when it is
  * absent:
  *   TypeError: tool "<name>" must declare output { schema, render, presentationMeta? }
- * (packages/core/tools/src/entries.ts, assertToolDefinition)
  *
  * execute() returns the canonical value; render projects it to model content.
+ *
+ * Note the asymmetry, which is easy to get wrong: `parameters` is a MAP of
+ * property name to value schema, while `output.schema` is a real JSON Schema
+ * document with `type`, `properties` and `additionalProperties`.
  */
 const OUTPUT = {
   schema: {
     type: 'object',
-    properties: { text: { type: 'string' } },
-    required: ['text'],
     additionalProperties: false,
+    properties: { text: { type: 'string', required: true } },
   },
   render: (_args, value) => [{ type: 'text', text: value.text }],
 }
@@ -58,10 +60,7 @@ export async function apply(ctx) {
       'Check a DeepSeek Harness plugin bundle: manifest shape, cordis.patch.yml, locale and icon metadata, ' +
       'and whether the Services it injects actually exist on this Host.',
     parameters: {
-      type: 'object',
-      properties: {
-        path: { type: 'string', description: 'Directory to check. Defaults to the current working directory.' },
-      },
+      path: { type: 'string', description: 'Directory to check. Defaults to the current working directory.' },
     },
     async execute({ path }) {
       const root = path ?? process.cwd()
@@ -98,10 +97,7 @@ export async function apply(ctx) {
     name: 'dsh_service_lookup',
     description: 'Look up DeepSeek Harness Host Services and their method names in the captured catalog.',
     parameters: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'Case-insensitive substring of a Service key or a method name.' },
-      },
+      query: { type: 'string', description: 'Case-insensitive substring of a Service key or a method name.' },
     },
     async execute({ query }) {
       const needle = query ? String(query).toLowerCase() : null
@@ -129,11 +125,7 @@ export async function apply(ctx) {
       'Given a draft plugin manifest, suggest which Host Services it probably uses and sketch the ' +
       'ctx.<service>.<method>() calls that would pass validation.',
     parameters: {
-      type: 'object',
-      properties: {
-        manifest: { type: 'string', description: 'The plugin package.json contents as a JSON string.' },
-      },
-      required: ['manifest'],
+      manifest: { type: 'string', required: true, description: 'The plugin package.json contents as a JSON string.' },
     },
     async execute({ manifest }) {
       let parsed
@@ -157,7 +149,7 @@ export async function apply(ctx) {
   ctx.tools.register({
     name: 'dsh_catalog_status',
     description: 'Report the Service catalog this bundle carries and whether the running Host matches it.',
-    parameters: { type: 'object', properties: {} },
+    parameters: {},
     async execute() {
       const installed = await detectDshVersion(process.env)
       const verdict = compareCatalog(installed, catalog.dshVersion)

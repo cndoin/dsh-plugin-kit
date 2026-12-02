@@ -204,6 +204,84 @@ export function inspectToolRegistrations(source) {
 }
 
 /**
+ * Tool registrations that pass `parameters` as a JSON Schema document.
+ *
+ * The Host does not read `parameters` that way. It reads it as a map of property
+ * name to value schema, and each property marks itself required:
+ *
+ *   parameters: { path: { type: 'string', required: true, description } }
+ *
+ * A document throws:
+ *   JsonSchemaError: unsupported JSON schema: parameters.type must be a value
+ *   schema object
+ *
+ * Passing a top-level `type` or `properties` to `parameters` is therefore an
+ * error, and it is one that a source read can see plainly.
+ *
+ * @param {string} source - module text.
+ * @returns {{looksLikeTool: boolean, documentParameters: boolean}} what was found.
+ */
+export function inspectParameterShape(source) {
+  const registrations = [...source.matchAll(/ctx\.tools\.register\s*\(\s*\{/g)]
+  if (registrations.length === 0) return { looksLikeTool: false, documentParameters: false }
+  let documentParameters = false
+  for (const match of registrations) {
+    const open = source.indexOf('{', match.index)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < source.length; i++) {
+      const ch = source[i]
+      if (ch === '{') depth++
+      else if (ch === '}') {
+        depth--
+        if (depth === 0) {
+          end = i
+          break
+        }
+      }
+    }
+    if (end === -1) continue
+    const body = source.slice(open, end)
+    // `parameters: {` followed by a `type:` or `properties:` key at the top level
+    // of that literal. A property map names properties, never `type`.
+    const paramsAt = body.search(/(?:^|[\n{,;])\s*parameters\s*:\s*\{/)
+    if (paramsAt === -1) continue
+    const braceAt = body.indexOf('{', paramsAt)
+    let d = 0
+    let paramsEnd = -1
+    for (let i = braceAt; i < body.length; i++) {
+      const ch = body[i]
+      if (ch === '{') d++
+      else if (ch === '}') {
+        d--
+        if (d === 0) {
+          paramsEnd = i
+          break
+        }
+      }
+    }
+    if (paramsEnd === -1) continue
+    const paramsBody = body.slice(braceAt, paramsEnd)
+    // Only the TOP level of the parameters literal counts. A property map is
+    //   { who: { type: 'string' } }
+    // whose keys are property names; a document is
+    //   { type: 'object', properties: {...} }
+    // whose keys are schema keywords. Measuring depth separates them: scan the
+    // literal at depth 1 only.
+    let level = 0
+    let topLevel = ''
+    for (let i = 1; i < paramsBody.length - 1; i++) {
+      const ch = paramsBody[i]
+      if (ch === '{' || ch === '[') level++
+      else if (ch === '}' || ch === ']') level--
+      else if (level === 0) topLevel += ch
+    }
+    if (/(?:^|[\s,;])(?:type|properties)\s*:/.test(topLevel)) documentParameters = true
+  }
+  return { looksLikeTool: true, documentParameters }
+}
+
+/**
  * Compare a plugin's Service usage against the catalog.
  *
  * @param {string} source Plugin entry module source.

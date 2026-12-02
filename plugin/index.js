@@ -38,7 +38,23 @@ function homeFrom(env) {
 }
 
 function text(value) {
-  return { content: [{ type: 'text', text: value }] }
+  return { text: value }
+}
+
+/**
+ * The output declaration every registration needs: the Host throws at load when
+ * it is absent.
+ *
+ * Note that `parameters` is a property map while `output.schema` is a real JSON
+ * Schema document; the two are not the same shape.
+ */
+const OUTPUT = {
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { text: { type: 'string', required: true } },
+  },
+  render: (_args, value) => [{ type: 'text', text: value.text }],
 }
 
 function formatReport(result) {
@@ -66,15 +82,10 @@ export function apply(ctx, config) {
         'display metadata, and whether the Services a bundle injects and the methods it calls exist in the ' +
         'Host Service catalog captured from a running Harness. Reports findings; never modifies files.',
       parameters: {
-        type: 'object',
-        properties: {
-          path: {
-            type: 'string',
-            description: 'Directory to scan. Every package declaring dsh.bundle is checked.',
-          },
+        path: { required: true,
+          type: 'string',
+          description: 'Directory to scan. Every package declaring dsh.bundle is checked.',
         },
-        required: ['path'],
-        additionalProperties: false,
       },
       async execute(args) {
         const target = resolve(args?.path ?? '.')
@@ -100,8 +111,8 @@ export function apply(ctx, config) {
         const head = `${results.length} bundle(s), ${failed} with errors`
         return text(`${head}\n\n${results.map(formatReport).join('\n\n')}`)
       },
-    
-      output: OUTPUT,}),
+      output: OUTPUT,
+    }),
   )
 
   ctx.effect(() =>
@@ -112,18 +123,14 @@ export function apply(ctx, config) {
         'method names. Use it before writing export const inject, or to check whether a method you are about ' +
         'to call actually exists.',
       parameters: {
-        type: 'object',
-        properties: {
-          query: {
-            type: 'string',
-            description: 'Case-insensitive substring of a Service name or description. Omit to list every Service.',
-          },
-          limit: {
-            type: 'number',
-            description: 'Maximum Services to return. Defaults to 25.',
-          },
+        query: {
+          type: 'string',
+          description: 'Case-insensitive substring of a Service name or description. Omit to list every Service.',
         },
-        additionalProperties: false,
+        limit: {
+          type: 'number',
+          description: 'Maximum Services to return. Defaults to 25.',
+        },
       },
       async execute(args) {
         const catalog = await loadCatalog()
@@ -144,8 +151,8 @@ export function apply(ctx, config) {
         const tail = matched.length > shown.length ? `\n\n… ${matched.length - shown.length} more, narrow the query` : ''
         return text(`${header}\n\n${body}${tail}`)
       },
-    
-      output: OUTPUT,}),
+      output: OUTPUT,
+    }),
   )
 
   ctx.effect(() =>
@@ -155,13 +162,8 @@ export function apply(ctx, config) {
         'Suggest which Host Services a package probably needs, from its name and description, and sketch the ' +
         'first recorded method for each. A hint generator, not an oracle: every suggestion states why it matched.',
       parameters: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', description: 'The package name.' },
-          description: { type: 'string', description: 'The package description.' },
-        },
-        required: ['name'],
-        additionalProperties: false,
+        name: { required: true, type: 'string', description: 'The package name.' },
+        description: { type: 'string', description: 'The package description.' },
       },
       async execute(args) {
         const catalog = await loadCatalog()
@@ -176,8 +178,8 @@ export function apply(ctx, config) {
           `${lines.join('\n\n')}\n\n${declared}\n\n${sketches.map((s) => s.snippet).join('\n')}`,
         )
       },
-    
-      output: OUTPUT,}),
+      output: OUTPUT,
+    }),
   )
 
   ctx.effect(() =>
@@ -186,7 +188,7 @@ export function apply(ctx, config) {
       description:
         'Report which DSH release the Host Service catalog was captured from, which release is installed, and ' +
         'whether the snapshot has drifted. Check this before trusting a service-not-found result.',
-      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      parameters: {},
       async execute() {
         const catalog = await loadCatalog()
         const installed = await detectDshVersion()
@@ -199,8 +201,8 @@ export function apply(ctx, config) {
           ].join('\n'),
         )
       },
-    
-      output: OUTPUT,}),
+      output: OUTPUT,
+    }),
   )
 }
 
