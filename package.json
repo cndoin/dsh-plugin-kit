@@ -1,6 +1,6 @@
 {
   "name": "dsh-service-check",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Check that a DeepSeek Harness plugin injects real Host Services and calls real methods, and that a curated list's repository links still resolve.",
   "type": "module",
   "bin": {
@@ -63,5 +63,13 @@
   },
   "bugs": {
     "url": "https://github.com/cndoin/dsh-service-check/issues"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
   }
 }
