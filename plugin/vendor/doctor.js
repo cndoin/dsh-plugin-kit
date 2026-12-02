@@ -16,6 +16,67 @@ import { detectDshVersion, compareCatalog } from './version.js'
 
 export const SEVERITY = { error: 'error', warn: 'warn', info: 'info' }
 
+/**
+ * The file path an `exports` subpath resolves to, whatever shape it is written in.
+ *
+ * Node allows a subpath to be a string or a conditions object:
+ *
+ *   "./client": "./lib/client.js"
+ *   "./client": { "default": "./lib/client.js" }
+ *   "./client": { "types": "./lib/client.d.ts", "default": "./lib/client.js" }
+ *
+ * Passing the object straight to `join()` throws, which is how this worked
+ * before: a valid manifest crashed the check instead of being read.
+ *
+ * @param {unknown} value - the `exports` value for one subpath.
+ * @returns {string|null} A package-relative path, or null when no string is reachable.
+ */
+function exportTarget(value) {
+  if (typeof value === 'string') return value
+  if (!value || typeof value !== 'object') return null
+  // Prefer a runtime condition over a type declaration; `types` is listed first
+  // by convention but is not the file that gets loaded.
+  const order = ['default', 'import', 'require', 'node', 'browser']
+  for (const key of order) {
+    if (typeof value[key] === 'string') return value[key]
+  }
+  for (const [key, nested] of Object.entries(value)) {
+    if (key === 'types') continue
+    const resolved = exportTarget(nested)
+    if (resolved) return resolved
+  }
+  return null
+}
+
+
+/**
+ * Whether a module's source exports a plugin entry point.
+ *
+ * A bundle row loads a module that exports `apply`. That can be written in
+ * several ways, and this check used to recognise only two of them:
+ *
+ *   export function apply(ctx) {}          // declaration
+ *   export async function apply(ctx) {}
+ *   export default class Plugin {}         // class default
+ *   export { apply, inject, name }         // export list   <- missed
+ *   export { apply as default }
+ *   module.exports = { apply }             // CJS interop
+ *
+ * `export { apply, inject, name }` is what this project's own scaffold emits, and
+ * a real plugin was failed by the check because of it.
+ *
+ * @param {string} source - the module text.
+ * @returns {boolean} true when some form of `apply` or a default class is exported.
+ */
+function exportsApply(source) {
+  if (/export\s+(async\s+)?function\s+apply\b/.test(source)) return true
+  if (/export\s+default\s+(class\s+)?[\w$(]/.test(source)) return true
+  if (/export\s*\{[^}]*\bapply\b[^}]*\}/.test(source)) return true
+  if (/\bmodule\.exports\s*=\s*\{[^}]*\bapply\b/.test(source)) return true
+  if (/\bexports\.apply\s*=/.test(source)) return true
+  return false
+}
+
 function diagnostic(severity, rule, message, hint) {
   return hint ? { severity, rule, message, hint } : { severity, rule, message }
 }
@@ -353,6 +414,28 @@ export async function checkBundle(dir, io) {
       } else if (!target.esm) {
         diagnostics.push(diagnostic(SEVERITY.error, 'row/entry-esm', `${target.path} does not export apply() or a default class`))
       }
+    } else if (rowName.startsWith('.')) {
+      // The Loader resolves a relative row name against the composition's
+      // baseUrl, which is a supported way to point a row at a file inside the
+      // bundle itself:
+      //
+      //   if (name.startsWith("cordis:")) return builtins[...]
+      //   else if (name.startsWith(".")) return await import(__rewriteRelativeImportExtension(
+      //     new URL(name, this.ctx.baseUrl).href))
+      //   -- @deepseek-ai/cordis-plugin-loader, lib/index.js, import()
+      //
+      // It resolves to a real file when the package ships that file, and to
+      // nothing when it does not. Check the file rather than the shape.
+      if (!existsSync(join(dir, rowName))) {
+        diagnostics.push(
+          diagnostic(
+            SEVERITY.error,
+            'row/name-relative',
+            `row name "${rowName}" is relative but no such file is in the package`,
+            'A relative row name loads from the composition baseUrl, so the file must ship.',
+          ),
+        )
+      }
     } else if (!isBareSpecifier(rowName)) {
       diagnostics.push(
         diagnostic(SEVERITY.error, 'row/name-shape', `row name "${rowName}" is a path, not a package specifier`),
@@ -375,11 +458,11 @@ export async function checkBundle(dir, io) {
           'The Web page loads the client half through that subpath.',
         ),
       )
-    } else if (!existsSync(join(dir, manifest.exports['./client']))) {
+    } else if (!existsSync(join(dir, exportTarget(manifest.exports['./client'])))) {
       // Same distinction as row/entry: a client half that builds to `lib/` is
       // absent from the checkout and present in the published package. It is
       // only a defect when the subpath points at nothing that will ever exist.
-      const target = manifest.exports['./client']
+      const target = exportTarget(manifest.exports['./client'])
       diagnostics.push(
         diagnostic(
           SEVERITY.info,
@@ -551,12 +634,12 @@ async function resolveEntry(dir, manifest, packageName) {
     } catch {
       continue
     }
-    const esm = /export\s+(async\s+)?function\s+apply\b/.test(source) || /export\s+default\s+(class\s+)?\w+/.test(source)
+    const esm = exportsApply(source)
     return { path: file, esm }
   }
   if (existsSync(join(dir, 'index.js'))) {
     const source = await readFile(join(dir, 'index.js'), 'utf8')
-    const esm = /export\s+(async\s+)?function\s+apply\b/.test(source) || /export\s+default\s+(class\s+)?\w+/.test(source)
+    const esm = exportsApply(source)
     return { path: join(dir, 'index.js'), esm }
   }
   // The manifest names an entry, but nothing is checked in at that path. For a
