@@ -54,9 +54,15 @@ function isInside(parent, child) {
 /**
  * Locate the package roots to inspect.
  *
- * A directory is a bundle when its package.json declares `dsh.bundle`. Walking
- * a repository finds every bundle it contains, which is what a monorepo of
- * plugins needs.
+ * A directory is a bundle when its package.json declares `dsh.bundle`. Walking a
+ * repository finds every bundle it contains, which is what a monorepo of plugins
+ * needs — including bundles nested inside another bundle, since a package that
+ * ships a `plugin/` or `packages/*` sub-bundle is exactly the shape this project
+ * itself has.
+ *
+ * Nesting a bundle inside a bundle used to stop the walk: the search returned at
+ * the first hit, so `doctor` on a monorepo root reported only the outer package
+ * and a CI gate exited 0 with a broken inner bundle.
  */
 export async function findBundles(root, depth = 0, out = []) {
   if (depth > 6) return out
@@ -66,7 +72,8 @@ export async function findBundles(root, depth = 0, out = []) {
       const manifest = await readJson(manifestPath)
       if (manifest?.dsh?.bundle) {
         out.push({ dir: root, manifest })
-        return out
+        // Keep descending: a bundle may contain further bundles. Only the
+        // dependency and output directories below are pruned.
       }
     } catch {
       // A broken manifest is reported by the rules once the bundle is chosen.
