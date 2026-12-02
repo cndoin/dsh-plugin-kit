@@ -64,8 +64,11 @@ surface as a package name where a title belongs — both cheap to check and anno
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.15.5
+github:cndoin/dsh-service-check#v0.19.2
 ```
+
+Pin a tag rather than tracking `main`, so the tool you check with does not change
+under you. The tag is bumped with every release; `v0.19.2` is the current one.
 
 Verified by installing it that way: the installed tree contains `index.js`, `cordis.patch.yml`,
 `icon.svg` and `locale/en.json`, and `import('dsh-service-check')` resolves to `apply, inject, name`.
