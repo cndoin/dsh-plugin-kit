@@ -183,6 +183,14 @@ export function parseYaml(source) {
     })
   }
   if (lines.length === 0) return null
+  // A document may be a single flow collection on its own line — `[]`, `{}`.
+  // `zhqowo/dsh-whale-tray` ships a patch that is a comment block followed by `[]`
+  // and nothing else, which is how a bundle says "this patch intentionally changes
+  // nothing". PyYAML reads it as an empty list; this parser tried to parse it as a
+  // mapping and reported the file as broken.
+  if (lines.length === 1 && /^(\[\]|\{\})$/.test(lines[0].text)) {
+    return lines[0].text === '[]' ? [] : {}
+  }
   const { value } = parseBlock(lines, 0, lines[0].indent)
   return value
 }
