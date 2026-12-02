@@ -1,6 +1,6 @@
 {
   "name": "dsh-service-check-plugin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "DeepSeek Harness bundle that exposes dsh-service-check's checks as agent tools.",
@@ -11,16 +11,28 @@
   },
   "files": [
     "index.js",
+    "vendor",
     "cordis.patch.yml",
-    "locale/*.json",
+    "locale",
     "icon.svg",
     "docs",
-    "LICENSE"
+    "LICENSE",
+    "README.md"
   ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" }
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   },
-  "keywords": ["deepseek-harness", "dsh", "dsh-plugin", "plugin", "validation"],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "plugin",
+    "validation"
+  ],
   "license": "MIT",
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }
