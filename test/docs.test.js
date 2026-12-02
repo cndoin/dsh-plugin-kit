@@ -65,3 +65,37 @@ test('the install spec pins the current version', async () => {
     assert.equal(pin, `v${pkg.version}`, `README pins ${pin}, package.json is ${pkg.version}`)
   }
 })
+
+test('the README states the npx-from-git form, which needs no install', () => {
+  // The first thing a reader tries. It worked all along (npm resolves a git spec)
+  // but the README did not say so, and instead opened with a caveat about npx not
+  // working - which was only true of the bare registry form.
+  const readme = read('README.md').replace(/\r\n/g, '\n')
+  assert.match(readme, /npx github:cndoin\/dsh-service-check/, 'the no-install form must be documented')
+
+  const start = readme.indexOf('## Install')
+  const end = readme.indexOf('## Commands')
+  assert.ok(start !== -1 && end > start, 'README must have an Install section before Commands')
+  const install = readme.slice(start, end)
+
+  // The caveat must be scoped to the bare form, not to npx as a whole.
+  // Wrapped prose means the phrase spans a newline.
+  assert.match(install, /bare `npx dsh-service-check` will not\s+work/)
+  assert.ok(
+    install.indexOf('npx github:') < install.search(/bare `npx dsh-service-check`/),
+    'the working form should come before the caveat about the one that does not',
+  )
+})
+
+test('no section claims npx does not work at all', () => {
+  // The old wording said "npx dsh-service-check will not work", full stop, while
+  // `npx github:cndoin/dsh-service-check` runs from an empty directory. A reader
+  // who stopped at that sentence never tried the form that works.
+  const readme = read('README.md').replace(/\r\n/g, '\n')
+  const offending = [/`npx dsh-service-check` will not work —\s*\n\s*the name/]
+  for (const pattern of offending) {
+    assert.ok(!pattern.test(readme), `README overstates the npx limitation: ${pattern}`)
+  }
+  // Whatever the wording, the working form must appear somewhere.
+  assert.match(readme, /npx github:cndoin\/dsh-service-check/)
+})

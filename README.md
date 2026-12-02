@@ -60,39 +60,54 @@ surface as a package name where a title belongs — both cheap to check and anno
 
 ## Install
 
+**Run it without installing anything.** npm resolves a git spec directly, so this
+works from an empty directory:
+
+```sh
+npx github:cndoin/dsh-service-check doctor ../my-plugin
+```
+
+Verified from nothing but a clean working directory: `npx github:cndoin/dsh-service-check
+new demo --kind tool` creates the bundle and `... doctor demo` reports
+`✔ demo: no problems found`.
+
+Below, `dsh-service-check` stands for whichever form you chose — the same
+subcommand and flags work in all of them.
+
 **As a DSH plugin** — from the Plugin Manager, or with any spec pnpm accepts. The installer
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.19.3
+github:cndoin/dsh-service-check#v0.19.4
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
-under you. The tag is bumped with every release; `v0.19.2` is the current one.
+under you. The tag is bumped with every release; `v0.19.3` is the current one.
 
 Verified by installing it that way: the installed tree contains `index.js`, `cordis.patch.yml`,
 `icon.svg` and `locale/en.json`, and `import('dsh-service-check')` resolves to `apply, inject, name`.
 (Note the bare specifier — the `exports` map does not expose `/index.js` as a subpath, so
 `dsh-service-check/index.js` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`.)
 
-**As a CLI** — clone it; there is nothing to build:
+**As a local clone** — for reading the source or hacking on the check itself. There is nothing
+to build:
 
 ```sh
 git clone https://github.com/cndoin/dsh-service-check
 cd dsh-service-check
-node bin/dsh-service-check.js doctor ../my-plugin
+npx . doctor ../my-plugin       # or: node bin/dsh-service-check.js doctor ../my-plugin
 ```
 
-To call it as `dsh-service-check` anywhere, link it once:
+To get a `dsh-service-check` command on your PATH, link the clone once:
 
 ```sh
 cd dsh-service-check && npm link     # provides the dsh-service-check and dsc commands
 ```
 
-**One caveat up front:** this is not published to npm, so `npx dsh-service-check` will not work —
-the name is free on the registry but unclaimed. Use one of the two forms above. The reason is in
-[Notes](#notes), along with the rest of this project's corrections; none of it affects using the
-tool.
+**One caveat up front:** this is not published to npm, so a bare `npx dsh-service-check` will not
+work — the name is free on the registry but unclaimed. The `github:` form above does, because npm
+installs from the repository instead. The reason for the registry gap is in [Notes](#notes);
+none of it affects using the tool.
 
 Zero dependencies, so `npm install` is a no-op; there is nothing to build.
 
