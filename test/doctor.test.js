@@ -77,6 +77,22 @@ test('reports duplicate row ids', async () => {
 })
 
 test('rejects a row name that is a filesystem path', async () => {
+  // Absolute paths are never valid: the Loader only special-cases a leading ".",
+  // importing everything else as a specifier.
+  await withTemp(async (root) => {
+    await writeFile(join(root, 'package.json'), JSON.stringify({
+      name: 'x', version: '1.0.0', type: 'module',
+      dsh: { bundle: { patch: './cordis.patch.yml' } },
+    }))
+    await writeFile(join(root, 'cordis.patch.yml'), "- insert:\n    - id: a\n      name: '/abs/somewhere'\n")
+    const result = await checkBundle(root, io)
+    assert.ok(result.diagnostics.some((d) => d.rule === 'row/name-shape'))
+  })
+})
+
+test('rejects a relative row name that resolves to nothing', async () => {
+  // A relative name is legitimate — the Loader does `new URL(name, baseUrl)` —
+  // so what makes it wrong is the missing file, not the shape.
   await withTemp(async (root) => {
     await writeFile(join(root, 'package.json'), JSON.stringify({
       name: 'x', version: '1.0.0', type: 'module',
@@ -84,7 +100,7 @@ test('rejects a row name that is a filesystem path', async () => {
     }))
     await writeFile(join(root, 'cordis.patch.yml'), "- insert:\n    - id: a\n      name: './somewhere'\n")
     const result = await checkBundle(root, io)
-    assert.ok(result.diagnostics.some((d) => d.rule === 'row/name-shape'))
+    assert.ok(result.diagnostics.some((d) => d.rule === 'row/name-relative'))
   })
 })
 
