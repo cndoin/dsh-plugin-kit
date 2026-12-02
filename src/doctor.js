@@ -173,6 +173,13 @@ export async function findBundles(root, depth = 0, out = []) {
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist') continue
+    // `release/`, `publish/` and `npm/` hold a packed copy of the package that is
+    // about to be published. Its package.json repeats `dsh.bundle` and `dsh.client`
+    // verbatim, but the files are assembled at pack time, so checking it reports
+    // missing patches and client entries that the published tarball does have.
+    // `khglobal/dsh-universe` was reported in error exactly this way: the source at
+    // the root was clean and `release/npm` claimed the same name and failed.
+    if (entry.name === 'release' || entry.name === 'publish') continue
     await findBundles(join(root, entry.name), depth + 1, out)
   }
   return out
@@ -260,13 +267,22 @@ export async function checkBundle(dir, io) {
   if (!manifest.version) {
     diagnostics.push(diagnostic(SEVERITY.error, 'manifest/version', 'package.json has no "version"'))
   }
+  // `"type": "module"` is a good default but NOT a requirement. The Cordis loader
+  // normalizes every module shape before applying a plugin:
+  //   /** Normalize ESM/CJS/default export shapes before applying a plugin. */
+  //   unwrapExports(exports) { ... exports.default ?? exports ... }
+  // (cordis-plugin-loader). A CommonJS plugin whose export carries `apply` loads
+  // fine, so this is a hint at most. It was an error and produced five false
+  // positives in a 200-entry sample, including one plugin that is CJS on purpose.
   if (manifest.type !== 'module') {
     diagnostics.push(
       diagnostic(
-        SEVERITY.error,
+        SEVERITY.info,
         'manifest/type',
-        'package.json must declare "type": "module"',
-        'DSH loads plugins as ES modules; CommonJS is not supported.',
+        `package.json does not declare "type": "module"${manifest.type ? ` (it declares "${manifest.type}")` : ''}`,
+        'Not required: the Cordis loader normalizes ESM/CJS/default export shapes. ' +
+          'ESM is the common choice because the rest of the Host is ESM, but a ' +
+          'CommonJS plugin that exports `apply` loads the same way.',
       ),
     )
   }
@@ -324,8 +340,23 @@ export async function checkBundle(dir, io) {
   for (const patchRel of patchFiles) {
     const patchPath = join(dir, patchRel)
     if (!existsSync(patchPath)) {
+      // A declared patch under a build-output directory is generated, not
+      // committed: `SuperWheel/dsh-cliworker-now` lists
+      // `./lib/build-complete.patch.yml` and gitignores `lib/`. Reporting that as
+      // an error says a checkout is broken when it has simply not been built.
+      const generated = isLikelyBuildOutput(patchRel)
       diagnostics.push(
-        diagnostic(SEVERITY.error, 'bundle/patch-missing', `patch file "${patchRel}" does not exist`),
+        diagnostic(
+          generated ? SEVERITY.info : SEVERITY.error,
+          generated ? 'bundle/patch-generated' : 'bundle/patch-missing',
+          generated
+            ? `patch file "${patchRel}" is not in this checkout (it is build output)`
+            : `patch file "${patchRel}" does not exist`,
+          generated
+            ? 'Under a build directory, so it is produced by the package build. ' +
+              'Check the packed output instead of the checkout.'
+            : undefined,
+        ),
       )
     } else {
       let parsed = null

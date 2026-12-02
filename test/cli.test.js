@@ -68,10 +68,12 @@ test('doctor exits 0 on a clean bundle and 1 on a broken one', async () => {
     assert.doesNotMatch(ok.stdout, /✖/, 'warnings are fine on a clean bundle; errors are not')
 
     const bad = join(dir, 'bad')
-    await makeBundle(bad, { type: 'commonjs' })
+    // A real error, not `type: 'commonjs'` — that loads fine, so the assertion was
+    // passing for a reason the Host does not actually reject.
+    await makeBundle(bad, { dsh: { bundle: { patch: './missing.patch.yml' } } })
     const err = run(['doctor', bad])
     assert.equal(err.code, 1, 'an error must fail the CI gate')
-    assert.match(err.stdout, /manifest\/type/)
+    assert.match(err.stdout, /patch-missing|patch-generated/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
