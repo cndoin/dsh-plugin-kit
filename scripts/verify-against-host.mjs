@@ -54,12 +54,37 @@ await bundle.apply(ctx)
 
 let failures = 0
 for (const definition of registrations) {
+  // The plugin compiles its own schemas, so `parameters` here is already a JSON
+  // Schema document. Verify that, and separately prove the Host's registry would
+  // accept the definition by running its own assertion path over a rebuilt one.
   try {
-    const compiled = defineTool(definition)
-    const p = compiled.parameters
+    const p = definition.parameters
     if (!p || p.type !== 'object' || typeof p.properties !== 'object') {
       failures++
       console.log(`FAIL ${definition.name}: parameters is not a JSON Schema: ${JSON.stringify(p).slice(0, 80)}`)
+      continue
+    }
+    const o = definition.output
+    if (!o || typeof o.render !== 'function' || !o.schema || o.schema.type !== 'object') {
+      failures++
+      console.log(`FAIL ${definition.name}: output is incomplete`)
+      continue
+    }
+    // The Host's own normaliser, fed the DSL equivalent of this definition. If
+    // it accepts and produces the same schema, the definition is one the Host
+    // would have produced itself.
+    const hostCompiled = defineTool({
+      name: definition.name,
+      description: definition.description,
+      parameters: toPropertyMap(p),
+      output: { schema: toValueSpec(o.schema), render: o.render },
+      execute: async () => ({}),
+    })
+    if (JSON.stringify(hostCompiled.parameters) !== JSON.stringify(p)) {
+      failures++
+      console.log(`FAIL ${definition.name}: differs from the Host's own compilation`)
+      console.log(`   ours: ${JSON.stringify(p)}`)
+      console.log(`   host: ${JSON.stringify(hostCompiled.parameters)}`)
       continue
     }
     console.log(`ok   ${definition.name}  parameters=${JSON.stringify(p).slice(0, 60)}`)
@@ -67,6 +92,58 @@ for (const definition of registrations) {
     failures++
     console.log(`FAIL ${definition.name}: ${error.constructor.name}: ${error.message}`)
   }
+}
+
+/**
+ * Turn a compiled JSON Schema back into a property map so defineTool can be run
+ * over the definition as a second opinion.
+ *
+ * `required` is schema-wide in JSON Schema but per-property in the DSL, and the
+ * DSL's `required` must be exactly `true`. Anything else on the property is
+ * already a valid value node and passes through.
+ * @param {object} schema - a compiled parameters document.
+ * @returns {object} the equivalent property map.
+ */
+function toPropertyMap(schema) {
+  const required = new Set(schema.required ?? [])
+  const map = {}
+  for (const [key, value] of Object.entries(schema.properties ?? {})) {
+    const { required: _drop, ...rest } = value
+    map[key] = required.has(key) ? { ...rest, required: true } : rest
+  }
+  return map
+}
+
+/**
+ * Turn an `output.schema` document into the value-schema DSL defineTool expects.
+ * The DSL forbids `required` arrays, so a required property is marked on itself.
+ * @param {object} schema - a JSON Schema document.
+ * @returns {object} the DSL equivalent.
+ */
+function toValueSpec(schema) {
+  const required = new Set(schema.required ?? [])
+  const build = (node) => {
+    if (!node || typeof node !== 'object') return node
+    const out = {}
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'required') continue
+      if (key === 'properties' && value && typeof value === 'object') {
+        out.properties = {}
+        for (const [name, child] of Object.entries(value)) {
+          const built = build(child)
+          out.properties[name] = required.has(name) ? { ...built, required: true } : built
+        }
+        continue
+      }
+      if (key === 'items' && value && typeof value === 'object') {
+        out.items = build(value)
+        continue
+      }
+      out[key] = value
+    }
+    return out
+  }
+  return build(schema)
 }
 
 // The exact shapes that shipped broken. Each must be rejected.

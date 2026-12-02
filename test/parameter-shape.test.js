@@ -137,3 +137,38 @@ test('an installed copy compiles parameters into a JSON Schema', async (t) => {
     rmSync(probe, { recursive: true, force: true })
   }
 })
+
+test('the built-in compiler matches the Host output exactly', async (t) => {
+  // src/define-tool.js compiles the property map itself so the plugin works in
+  // every install layout. The Host's own compiler is the specification; if they
+  // ever diverge, this fails rather than shipping a different schema.
+  const probe = join(process.env.USERPROFILE ?? '', '.dsh', 'profiles', 'node_modules', '@deepseek-ai', 'dsh-tools')
+  if (!existsSync(probe)) {
+    t.skip('no DSH installation to compare against')
+    return
+  }
+  const { compileParameters } = await import('../src/define-tool.js')
+  const host = await import(pathToFileURL(join(probe, 'lib', 'index.js')).href)
+  const cases = [
+    { path: { type: 'string', required: true, description: 'd' } },
+    { path: { type: 'string', description: 'd' } },
+    {},
+    { a: { type: 'number' }, b: { type: 'boolean', required: true } },
+    { list: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { n: { type: 'integer', required: true } } } } },
+  ]
+  for (const input of cases) {
+    assert.deepEqual(
+      compileParameters(input),
+      host.parameterSchemaSpecToJsonSchema(input),
+      `compiler diverged for ${JSON.stringify(input)}`,
+    )
+  }
+})
+
+test('a required property is lifted into the schema-wide array', async () => {
+  const { compileParameters } = await import('../src/define-tool.js')
+  const compiled = compileParameters({ a: { type: 'string', required: true }, b: { type: 'string' } })
+  assert.deepEqual(compiled.required, ['a'])
+  assert.equal(compiled.properties.a.type, 'string')
+  assert.equal(compiled.properties.a.required, undefined, 'required must not survive on the property')
+})
