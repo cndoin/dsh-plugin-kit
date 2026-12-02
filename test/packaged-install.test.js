@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -206,6 +206,31 @@ test('the scaffolded bundle passes the Host schema validator', async () => {
       host.assertSupportedJsonSchema(definition.parameters)
       assert.equal(definition.parameters.type, 'object')
       assert.ok(definition.parameters.properties, 'the tool would take no arguments')
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('every scaffolded kind passes both host and client checks', async () => {
+  // host-check and client-check are the two things a bundle must satisfy to load,
+  // and neither was exercised against the generator that ships with this package.
+  // A kind could regress and every test here would still pass.
+  const dir = mkdtempSync(join(tmpdir(), 'dsc-kinds-'))
+  try {
+    for (const kind of ['host', 'tool', 'ui']) {
+      const target = join(dir, `${kind}-demo`)
+      await scaffold(target, { kind, id: `${kind}-demo` })
+
+      const host = spawnSync(process.execPath, [join(root, 'scripts', 'host-check.mjs'), target], {
+        encoding: 'utf8',
+      })
+      assert.equal(host.status, 0, `${kind}: host-check\n${host.stdout}${host.stderr}`)
+
+      const client = spawnSync(process.execPath, [join(root, 'scripts', 'client-check.mjs'), target], {
+        encoding: 'utf8',
+      })
+      assert.equal(client.status, 0, `${kind}: client-check\n${client.stdout}${client.stderr}`)
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })
