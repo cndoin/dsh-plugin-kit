@@ -165,9 +165,8 @@ export async function apply(ctx) {
       return text(
         [
           `catalog: ${catalog.services.length} Services from DSH ${catalog.dshVersion ?? 'unknown'} (${catalog.capturedAt})`,
-          `installed: ${installed}`,
-          `verdict: ${verdict.state}`,
-          verdict.message,
+          `installed: ${installed.version ?? 'unknown'}${installed.source ? ` (from ${installed.source})` : ''}`,
+          `verdict:   ${verdict.state} — ${verdict.message}`,
         ].join('\n'),
       )
     },
