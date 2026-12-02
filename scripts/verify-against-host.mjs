@@ -159,6 +159,20 @@ const controls = [
       output: { schema: { type: 'object' }, render: () => [] },
     },
   ],
+  // Found while writing a bug report for someone else: `required: false` is not
+  // "optional", it is an error. The key only exists to lift the name into the
+  // schema-wide `required` array, so `false` says nothing and the Host refuses it.
+  // This compiler accepted it until the report was checked against the real Host.
+  [
+    'a property with required: false',
+    {
+      name: 'c3',
+      description: 'x',
+      parameters: { page: { type: 'integer', required: false } },
+      execute: async () => ({}),
+      output: { schema: { type: 'object' }, render: () => [] },
+    },
+  ],
 ]
 for (const [label, definition] of controls) {
   try {

@@ -78,7 +78,7 @@ subcommand and flags work in all of them.
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.22.0
+github:cndoin/dsh-service-check#v0.22.1
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
