@@ -64,7 +64,7 @@ surface as a package name where a title belongs — both cheap to check and anno
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.19.2
+github:cndoin/dsh-service-check#v0.19.3
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
