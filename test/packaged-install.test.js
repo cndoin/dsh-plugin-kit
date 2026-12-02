@@ -1,11 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { scaffold } from '../src/scaffold.js'
+import { checkBundle } from '../src/doctor.js'
+import { applyFixes } from '../src/fix.js'
+import { parseYaml } from '../src/yaml.js'
 
 /**
  * The package as a user receives it.
@@ -231,6 +234,46 @@ test('every scaffolded kind passes both host and client checks', async () => {
         encoding: 'utf8',
       })
       assert.equal(client.status, 0, `${kind}: client-check\n${client.stdout}${client.stderr}`)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('--fix never destroys an exports map it cannot add to', async () => {
+  // `--fix` edits a file someone may care about. Three shapes must survive:
+  // an object with extra subpaths, a conditional object, and a bare string. The
+  // string case cannot be extended without changing resolution for every importer,
+  // so it must be reported as skipped rather than normalised.
+  const dir = mkdtempSync(join(tmpdir(), 'dsc-fixexports-'))
+  try {
+    const shapes = {
+      extras: { '.': './index.js', './config': './config.js' },
+      conditional: { '.': { import: './index.js', require: './index.cjs' } },
+      string: './index.js',
+    }
+    for (const [label, exportsValue] of Object.entries(shapes)) {
+      const target = join(dir, label)
+      await scaffold(target, { kind: 'tool', id: `${label}-demo` })
+      const manifestPath = join(target, 'package.json')
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      manifest.exports = exportsValue
+      writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+
+      const before = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      const report = await checkBundle(target, { parseYaml })
+      await applyFixes(target, JSON.parse(readFileSync(manifestPath, 'utf8')), report.diagnostics)
+      const after = JSON.parse(readFileSync(manifestPath, 'utf8'))
+
+      if (label === 'string') {
+        assert.equal(after.exports, './index.js', 'a string export must be left alone')
+      } else {
+        // Every original key must still be there, with the same value.
+        for (const [key, value] of Object.entries(before.exports)) {
+          assert.deepEqual(after.exports[key], value, `${label}: exports[${key}] changed`)
+        }
+        assert.ok(after.exports['./locale/*.json'] || after.exports['./icon'], `${label}: nothing added`)
+      }
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })
