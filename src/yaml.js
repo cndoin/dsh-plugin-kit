@@ -234,8 +234,21 @@ function parseSequence(lines, start, indent) {
       index = cursor
       continue
     }
-    out.push(parseScalar(rest, line.line))
-    index += 1
+    // A plain scalar item can continue on the following lines when they are
+    // indented past the dash:
+    //   - public_api — published interfaces, schemas, or user-visible
+    //     behavior break
+    // That is one string, not a new key. `vitas/dsh-jev-subagent-dispatch` writes
+    // exactly this and PyYAML accepts it; without this, the whole file was
+    // reported as unparseable.
+    let text = rest
+    let next = index + 1
+    while (next < lines.length && lines[next].indent > indent) {
+      text += ` ${lines[next].text}`
+      next += 1
+    }
+    out.push(parseScalar(text, line.line))
+    index = next
   }
   return { value: out, next: index }
 }

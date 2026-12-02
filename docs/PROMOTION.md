@@ -89,7 +89,7 @@ git clone https://github.com/cndoin/dsh-service-check && cd dsh-service-check &&
 node bin/dsh-service-check.js doctor ../my-plugin
 ```
 
-`doctor` covers 44 rules across the manifest, patch operations, plugin rows, the client half,
+`doctor` covers 45 rules across the manifest, patch operations, plugin rows, the client half,
 and display metadata. Exit codes are 0/1/2, so it drops straight into CI.
 
 Two deliberate tradeoffs:
@@ -139,7 +139,7 @@ one before you install it.
     git clone https://github.com/cndoin/dsh-service-check && cd dsh-service-check && node bin/dsh-service-check.js new ../my-plugin --template theme
     node bin/dsh-service-check.js doctor ../my-plugin
 
-44 rules across the manifest, patch operations, plugin rows, the client half and display metadata.
+45 rules across the manifest, patch operations, plugin rows, the client half and display metadata.
 Exit codes 0/1/2, usable as a CI gate.
 
 Two things worth flagging rather than burying:

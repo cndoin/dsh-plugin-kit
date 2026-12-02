@@ -78,7 +78,7 @@ subcommand and flags work in all of them.
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.23.0
+github:cndoin/dsh-service-check#v0.24.0
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
@@ -166,8 +166,6 @@ Exits non-zero when any bundle has an error, so it works as a CI gate.
 $ dsh-service-check doctor .
 
 Bad_Bundle
-  ✖ manifest/type  package.json must declare "type": "module"
-      DSH loads plugins as ES modules; CommonJS is not supported.
   ✖ row/name-shape  row name "./local-path", not a package specifier
   ✖ row/id-duplicate  row id "bad-row" appears more than once
   ⚠ manifest/name  name "Bad_Bundle" is not a conventional package name
@@ -477,9 +475,10 @@ to look at rather than only that something is wrong.
 | `manifest/read` | error | `package.json` is absent or is not valid JSON |
 | `manifest/name` | error | no `name`, or not a usable package name |
 | `manifest/version` | error | no `version` |
-| `manifest/type` | error | `type` is not `module` |
+| `manifest/type` | info | `type` is not `module` — a hint, not a requirement: the Cordis loader normalizes ESM/CJS/default export shapes |
 | `bundle/patch` | error | `dsh.bundle.patch` missing or malformed as a declaration |
 | `bundle/patch-missing` | error | the declared patch file is not in the package |
+| `bundle/patch-generated` | info | the patch lives under a build directory, so it is produced by the build |
 | `bundle/patch-syntax` | error | the patch is not parseable YAML |
 | `bundle/patch-shape` | error | the patch is not a top-level sequence |
 | `bundle/patch-empty` | warning | the patch inserts no rows |

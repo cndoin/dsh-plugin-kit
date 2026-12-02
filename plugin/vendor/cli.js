@@ -36,7 +36,14 @@ function useColor() {
 
 export function formatReport(result, { color = useColor() } = {}) {
   const lines = []
-  const label = result.name ?? result.dir
+  // Two bundles in one checkout can share a package name — a published copy under
+  // `release/npm` and the source at the root, for example. Printing only the name
+  // produced a report that contradicted itself:
+  //   ✔ @khglobal/dsh-universe: no problems found
+  //   @khglobal/dsh-universe
+  //     ✖ bundle/patch-missing  patch file "./cordis.patch.yml" does not exist
+  // The directory is what tells them apart, so say it whenever they collide.
+  const label = result.name ? (result.nameCollides ? `${result.name} (${result.dir})` : result.name) : result.dir
   if (result.diagnostics.length === 0) {
     lines.push(`${paint('\u2714', 'green', color)} ${label}: no problems found`)
     return lines.join('\n')
@@ -495,6 +502,13 @@ async function runDoctor(bundles, flags) {
     for (const bundle of bundles) {
       results.push(await checkBundle(bundle.dir, { parseYaml }))
     }
+    // Mark name collisions so the report can tell same-named bundles apart.
+    const seen = new Map()
+    for (const r of results) {
+      if (!r.name) continue
+      seen.set(r.name, (seen.get(r.name) ?? 0) + 1)
+    }
+    for (const r of results) if (r.name && seen.get(r.name) > 1) r.nameCollides = true
     if (flags.json) {
       process.stdout.write(`${JSON.stringify(results, null, 2)}\n`)
     } else if (!flags.quiet) {

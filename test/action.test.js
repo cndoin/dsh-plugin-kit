@@ -37,7 +37,16 @@ async function makeBundle(root, { clean }) {
         exports: { './locale/*.json': './locale/*.json', './icon': './icon.svg' },
         dsh: { bundle: { patch: './cordis.patch.yml' } },
       }
-    : { name: 'demo', version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } } }
+    // A bundle that fails for a reason the Host really rejects. This used to be
+    // `type: 'commonjs'`, which turned out to load fine (the Cordis loader
+    // normalizes ESM/CJS/default shapes), so the fixture was failing for the wrong
+    // reason. A declared patch that does not exist is an error.
+    : {
+        name: 'demo',
+        version: '1.0.0',
+        type: 'module',
+        dsh: { bundle: { patch: './missing.patch.yml' } },
+      }
   await writeFile(join(root, 'package.json'), JSON.stringify(manifest))
   await writeFile(join(root, 'cordis.patch.yml'), '- insert:\n    - id: demo\n      name: demo\n')
   await writeFile(join(root, 'index.js'), 'export function apply() {}\n')
