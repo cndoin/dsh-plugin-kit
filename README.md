@@ -17,28 +17,48 @@ The part nothing else does: a plugin that declares `export const inject = ['tool
 name and the method against a catalog captured from a running Harness, so the typo surfaces here
 instead of in production.
 
-> **Renamed from `dsh-plugin-kit`.** That name is already used by two unrelated projects — an npm
-> package by another maintainer, and a GitHub repository that has since moved to `dsh-scaffold`.
-> The old URL redirects. See [docs/NAME-HISTORY.md](docs/NAME-HISTORY.md).
-
 Zero dependencies. Node 20+. Nothing to build.
 
-## Why
+## The mistake this catches
+
+This is the one that costs an afternoon:
+
+```js
+export const inject = ['tools']
+
+export function apply(ctx) {
+  ctx.tools.registr({ /* ... */ })
+  //         ^^^^^^^ loads fine, throws here, at runtime, in front of a user
+}
+```
+
+`ctx.tools.registr()` is not a method. The plugin installs, the Host starts, the patch applies, and
+nothing complains until that line runs. `doctor` compares every `ctx.<service>.<method>()` against
+a catalog of **109 Host Services captured from a running Harness**, so the typo is reported before
+you ever install it:
+
+```
+$ dsh-service-check doctor broken-demo
+
+broken-demo
+  ⚠ meta/locale-export  no "./locale/*.json" export
+      Plugin Manager reads meta.title and meta.description from exported locale files.
+  ⚠ service/unknown-method  ctx.tools.registr() is not a method the catalog records for "tools"
+      Recorded methods: register, restrict, get, executable, async resolve, definitions, schemas, setExecutor, …. A typo here fails only when the line runs.
+
+  2 warnings
+```
+
+Nothing else does this check. A linter cannot: the method name is a string the Host resolves at
+runtime.
+
+## Why the rest is also worth checking
 
 A DSH bundle is a package whose `package.json` declares `dsh.bundle.patch`, plus a Cordis YAML patch
 that inserts plugin rows. A misplaced key fails silently at install time, and metadata mistakes
-surface as a package name where a title belongs. Both are cheap to check and annoying to debug.
+surface as a package name where a title belongs — both cheap to check and annoying to debug.
 
 ## Install
-
-> **Not published to npm.** The `dsh-service-check` name is currently free on the registry, and
-> this package is deliberately not claiming it: publishing needs an npm account and token that
-> this project does not have. Clone and run it directly.
->
-> `dsh-plugin-kit`, the name this repository used to have, *is* taken by another maintainer —
-> see [docs/BLOCKED-npm-name.md](docs/BLOCKED-npm-name.md) for that history. The `npx
-> dsh-service-check` caveat that stood here earlier was wrong: I re-checked the registry and
-> that name returns 404, so `npx` would fail rather than install someone else's code.
 
 ```sh
 git clone https://github.com/cndoin/dsh-service-check
@@ -51,6 +71,10 @@ To call it as `dsh-service-check` anywhere, link it once:
 ```sh
 cd dsh-service-check && npm link     # provides the dsh-service-check and dsc commands
 ```
+
+**One caveat up front:** this is not on npm, so `npx dsh-service-check` will not work — the name is
+free on the registry but unclaimed. The reason is in [Notes](#notes), along with the rest of this
+project's corrections; none of it affects using the tool.
 
 Zero dependencies, so `npm install` is a no-op; there is nothing to build.
 
@@ -346,17 +370,12 @@ than an empty baseline — treating it as empty would report every known link as
 
 ### Service checks
 
-`doctor` reads the entry module and compares it against a catalog of 109 Host Services captured
-from a live Harness (`src/catalog/dsh-host-services.json`). That catches the mistakes that fail
-only at runtime:
-
-```
-broken-demo
-  ⚠ service/inject-missing  ctx.tools is used but not listed in inject
-      Add export const inject = ['tools'] so Cordis resolves the dependency before apply runs.
-  ⚠ service/unknown-method  ctx.tools.registr() is not a method the catalog records for "tools"
-      Recorded methods: register, restrict, get, executable, async resolve, …
-```
+`doctor` reads the entry module and compares every `ctx.<service>` and `ctx.<service>.<method>()`
+against a catalog of 109 Host Services captured from a live Harness
+(`src/catalog/dsh-host-services.json`). The example in
+[The mistake this catches](#the-mistake-this-catches) shows the output. This is the check that
+catches mistakes which fail only at runtime, after the plugin has installed and the Host has
+started.
 
 The catalog is a snapshot, so an injected name that is absent is a warning, not an error: the
 user may be running a DSH release newer than the snapshot.
@@ -400,8 +419,30 @@ producing a half-parsed patch.
 - Slot ids other than `conversation.composer.dock` are not validated against a live page.
 
 See [docs/BLOCKERS.md](docs/BLOCKERS.md) for what this project has deliberately not solved yet and
-the reason for each. Ready-to-post copy for V2EX, r/DeepSeekHarness and Show HN lives in
-[docs/PROMOTION.md](docs/PROMOTION.md).
+the reason for each.
+
+## Notes
+
+Corrections about this project itself, kept rather than tidied away. None of them changes how the
+tool behaves, and all of them are here instead of in the first screen above.
+
+**The name.** This repository was `dsh-plugin-kit` until a collision was found: that name belongs
+to an npm package by another maintainer, and to a GitHub repository that has since moved to
+`dsh-scaffold`. The old URL redirects. See [docs/NAME-HISTORY.md](docs/NAME-HISTORY.md) and
+[docs/BLOCKED-npm-name.md](docs/BLOCKED-npm-name.md).
+
+**Not on npm.** `dsh-service-check` is free on the registry but unclaimed — publishing needs an
+npm account and token this project does not have. So `npx dsh-service-check` fails to install
+rather than installing something else. An earlier version of this README claimed the opposite,
+carrying over a warning that had been true of the previous name; it was wrong for the new one.
+
+**What `doctor` does not prove.** It reads structure and metadata against a snapshot; it does not
+activate the plugin. A catalog match confirms nothing, and a mismatch may only mean your release is
+newer than the snapshot. Run the plugin to know how it behaves.
+
+**The ecosystem report.** [docs/ECOSYSTEM-HEALTH.md](docs/ECOSYSTEM-HEALTH.md) surveys 830 linked
+repositories. Its first version reported a star total that counted the Harness host itself; that
+figure is corrected in place, with the original left visible next to it.
 
 ## License
 
