@@ -26,7 +26,7 @@ dsh-service-check new my-plugin --kind ui --description "Shows X in the composer
 | --- | --- | --- |
 | `host` | `index.js` with `export function apply(ctx)` | Registering a Service or an Event listener |
 | `tool` | `index.js` with a tool registration and a `Config` schema | Adding a capability the agent can call |
-| `ui` | the above plus `client.js` that registers a Slot | Rendering something in the Web page |
+| `ui` | `index.js` from the host skeleton, plus `client.js` that registers a Slot | Rendering something in the Web page |
 
 Then install the directory in DeepSeek Harness through **Plugins** > **Add plugin**.
 
@@ -45,7 +45,7 @@ was found. That makes it usable directly as a CI step:
 
 ## Read the report
 
-Diagnostics are grouped by rule id. Errors mean DSH will not load the bundle; warnings mean it
+Diagnostics are sorted by severity — errors first, then warnings — not grouped by rule. Errors mean DSH will not load the bundle; warnings mean it
 loads but not the way you expect.
 
 ```

@@ -83,7 +83,12 @@ meaning that data access to third-parties is limited.
 
 ## 未来可做的
 
-- **`doctor --fix`**：自动修复能修的问题（比如补 `type: module`、补缺失的 locale 字段）。需要设计"哪些算安全可自动修"。
 - **从 live Harness 校验 slot id**：当前 `ui` 类型不检查 slot 是否存在。有 `cordis_inspect_query` 的时候可以接上，但普通用户的 CLI 环境没有这个能力。
-- **校验 Service 依赖是否真实存在**：读已安装 DSH 的 Service 目录，判断插件 `inject` 的 service 有没有。需要能定位 DSH 安装路径。
-- **npm 发布**：包已准备好（`npm pack` 通过、独立安装验证通过），但这台机器 `npm whoami` 未登录。需要用户先 `npm adduser`。
+- **npm 发布**：包已准备好（`npm pack` 通过、独立安装验证通过），但这台机器 `npm whoami` 未登录。需要用户先 `npm adduser`。在此之前用 `github:cndoin/dsh-service-check` 安装，这条路已实测可用。
+
+## 已经做完的，曾经列在上面
+
+这一节以前写着三件"未来可做"的事，其中两件已经发货了。留个记录，因为一份把已完成的事写成待办的清单，会让人重复劳动：
+
+- **`doctor --fix`**：已实现。`FIXABLE` 有 8 条规则，包括这里举的两个例子（补 `type: module`、补缺失的 locale 字段）。
+- **校验 Service 依赖是否真实存在**：已实现。`doctor` 读 `src/catalog/dsh-host-services.json`——从 live Harness 抓的 109 个 Host Service——比对 `inject` 里的名字和 `ctx.<service>.<method>()` 的方法名。

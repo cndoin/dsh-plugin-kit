@@ -425,8 +425,12 @@ producing a half-parsed patch.
 
 ## Limits
 
-- The YAML parser is a deliberate subset. Anchors, aliases, multi-document streams and `!!js`
-  tags are rejected with an explicit error rather than guessed at.
+- The YAML parser is a deliberate subset. `!!js` tags, anchors and aliases are not supported.
+  `!!js` is rejected with an error; anchors and aliases are **not** — they come back as the literal
+  text `&n value` and `*n`, which is worse than a refusal, because a patch that relies on them
+  parses into something plausible and wrong. Multi-document streams are merged rather than
+  rejected. If your patch uses any of the four, run `doctor` against the generated bundle on a
+  Host rather than trusting the parse here.
 - `doctor` checks structure and metadata. It does not activate the plugin. Its Service and method
   checks run against a captured catalog rather than your installed Harness, so a match confirms
   nothing and a mismatch may only mean your release is newer. Confirm real behavior by running
