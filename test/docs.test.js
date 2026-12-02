@@ -52,3 +52,16 @@ test('the rule-name table covers every prefix in use', () => {
   const missing = [...prefixes].filter((prefix) => !readme.includes(`\`${prefix}/`))
   assert.deepEqual(missing, [], `README rule table has no row for: ${missing.join(', ')}`)
 })
+
+test('the install spec pins the current version', async () => {
+  // README told readers to install #v0.15.5 while package.json was at 0.19.2 —
+  // 30 commits and all three load-time fixes behind. A user following the
+  // documented command got a tool that could not register its own tools.
+  const pkg = JSON.parse(read('package.json'))
+  const readme = read('README.md')
+  const pins = [...readme.matchAll(/dsh-service-check#(v[\d.]+)/g)].map((m) => m[1])
+  assert.ok(pins.length > 0, 'README must show a pinned install spec')
+  for (const pin of pins) {
+    assert.equal(pin, `v${pkg.version}`, `README pins ${pin}, package.json is ${pkg.version}`)
+  }
+})

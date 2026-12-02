@@ -1,0 +1,134 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+/**
+ * The package as a user receives it.
+ *
+ * Every other test runs against the checkout. A published package is a different
+ * artifact: `files` decides what ships, `exports` decides what resolves, and the
+ * bin needs a shebang. None of that is exercised by importing from src/.
+ *
+ * This copies the package the way `npm pack` would — honouring `files` — into a
+ * consumer's node_modules, then runs the documented entry points.
+ */
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+
+/** Copy the files `files` publishes, the way packing does. */
+function installIntoTemp() {
+  const dir = mkdtempSync(join(tmpdir(), 'dsc-install-'))
+  const target = join(dir, 'node_modules', pkg.name)
+  mkdirSync(target, { recursive: true })
+  for (const entry of pkg.files) {
+    const from = join(root, entry)
+    if (!existsSync(from)) continue
+    cpSync(from, join(target, entry), { recursive: true })
+    // package.json is always included by npm regardless of `files`.
+  }
+  cpSync(join(root, 'package.json'), join(target, 'package.json'))
+  return { dir, target }
+}
+
+test('every published subpath resolves from an installed copy', () => {
+  const { dir, target } = installIntoTemp()
+  try {
+    const subpaths = Object.keys(pkg.exports)
+      .filter((key) => !key.includes('*'))
+      .map((key) => (key === '.' ? pkg.name : `${pkg.name}${key.slice(1)}`))
+
+    // Resolution has to happen in a child process whose working directory is the
+    // consumer, because this repository is itself named `dsh-service-check` and
+    // would otherwise resolve every specifier against the checkout.
+    const script = `
+      const results = []
+      for (const specifier of ${JSON.stringify(subpaths)}) {
+        try {
+          const resolved = import.meta.resolve(specifier)
+          results.push({ specifier, resolved })
+        } catch (error) {
+          results.push({ specifier, error: error.code ?? error.message })
+        }
+      }
+      console.log(JSON.stringify(results))
+    `
+    const output = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: dir,
+      encoding: 'utf8',
+    })
+    const results = JSON.parse(output)
+    for (const result of results) {
+      assert.equal(result.error, undefined, `${result.specifier} failed to resolve: ${result.error}`)
+      const path = fileURLToPath(result.resolved)
+      assert.ok(
+        path.startsWith(target),
+        `${result.specifier} resolved outside the install: ${path}`,
+      )
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the bin runs and reports the version', () => {
+  const { dir, target } = installIntoTemp()
+  try {
+    const bin = join(target, 'bin', 'dsh-service-check.js')
+    const source = readFileSync(bin, 'utf8')
+    assert.match(source, /^#!\/usr\/bin\/env node/, 'the bin needs a shebang to be executable')
+    const out = execFileSync(process.execPath, [bin, '--version'], { encoding: 'utf8' }).trim()
+    assert.equal(out, pkg.version)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the scaffold from an installed copy produces a loadable plugin', async () => {
+  const { dir, target } = installIntoTemp()
+  try {
+    const bin = join(target, 'bin', 'dsh-service-check.js')
+    const out = join(dir, 'generated')
+    execFileSync(process.execPath, [bin, 'new', out, '--name', 'generated', '--kind', 'tool'], {
+      encoding: 'utf8',
+    })
+
+    // It must pass its own check...
+    const report = execFileSync(process.execPath, [bin, 'doctor', out], { encoding: 'utf8' })
+    assert.match(report, /no problems found/)
+
+    // ...and register a tool the registry would accept.
+    const bundle = await import(pathToFileURL(join(out, 'index.js')).href)
+    const registered = []
+    await bundle.apply({ tools: { register: (d) => (registered.push(d), () => {}) }, effect: (f) => f() })
+    assert.equal(registered.length, 1)
+    const tool = registered[0]
+    assert.ok(tool.output?.render, 'the scaffolded tool needs output.render')
+    assert.equal(tool.output.schema.type, 'object')
+    // parameters is a property map here because the peer is absent in a bare
+    // copy; the plugin compiles it at registration in a real profile.
+    assert.ok(tool.parameters, 'the scaffolded tool needs parameters')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the installed bundle declares what a profile needs', () => {
+  const { dir, target } = installIntoTemp()
+  try {
+    const manifest = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'))
+    assert.ok(manifest.dsh?.bundle?.patch, 'dsh.bundle.patch is required to mount')
+    assert.ok(existsSync(join(target, manifest.dsh.bundle.patch)), 'the patch file must ship')
+    assert.ok(existsSync(join(target, 'index.js')), 'index.js must ship')
+    // The icon and locale files are what make Plugin Manager show a card.
+    assert.ok(manifest.exports['./icon'], 'exports["./icon"] is read by Plugin Manager')
+    assert.ok(existsSync(join(target, manifest.exports['./icon'])), 'the icon file must ship')
+    assert.ok(existsSync(join(target, 'locale', 'en.json')), 'the locale file must ship')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
