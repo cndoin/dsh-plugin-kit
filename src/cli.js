@@ -4,6 +4,7 @@ import { resolve, dirname } from 'node:path'
 import { checkBundle, findBundles, explainNoBundle } from './doctor.js'
 import { parseYaml } from './yaml.js'
 import { scaffold, PLUGIN_KINDS } from './scaffold.js'
+import { isRemoteSpec, cloneRemote, remoteTargetDir, parseRemoteSpec } from './remote.js'
 import { TEMPLATES } from './templates/index.js'
 import { applyFixes, FIXABLE } from './fix.js'
 import { loadCatalog, suggestServices, sketchFor } from './services.js'
@@ -66,6 +67,7 @@ Usage
   dsh-service-check services [query]      Browse the Host Service catalog
   dsh-service-check links <file.md>      Check repository links in a curated list
   dsh-service-check doctor [dir] [--json] [--quiet] [--fix]
+  dsh-service-check doctor --remote <url>  Check a repository without cloning it
   dsh-service-check templates
   dsh-service-check kinds
 
@@ -379,13 +381,64 @@ export async function main(argv) {
   }
 
   if (command === 'doctor') {
-    const target = resolve(positional[1] ?? '.')
-    const bundles = await findBundles(target)
-    if (bundles.length === 0) {
-      process.stderr.write(`${await explainNoBundle(target)}\n`)
-      return 2
+    // `doctor --remote <url>` checks a repository without a prior clone. The
+    // catalogue lists URLs, so this is the form that answers "is that entry
+    // actually installable?" without a manual checkout.
+    let remote = null
+    let target
+    if (flags.remote !== undefined) {
+      if (flags.remote === true) {
+        process.stderr.write('--remote needs a repository URL, e.g. --remote https://github.com/owner/repo\n')
+        return 2
+      }
+      if (!isRemoteSpec(flags.remote)) {
+        process.stderr.write(
+          `--remote expects an https or git@ repository URL, not ${JSON.stringify(flags.remote)}\n`,
+        )
+        return 2
+      }
+      if (flags.fix) {
+        // Editing a throwaway clone would discard the change, so refuse rather
+        // than report fixes that cannot be kept.
+        process.stderr.write('--fix edits files in place and cannot be used with --remote; clone the repository first\n')
+        return 2
+      }
+      try {
+        remote = await cloneRemote(flags.remote)
+      } catch (error) {
+        process.stderr.write(`could not clone ${flags.remote}: ${error.message}\n`)
+        return 2
+      }
+      const { subPath } = parseRemoteSpec(flags.remote)
+      target = remoteTargetDir(remote.dir, subPath)
+      if (!flags.quiet) {
+        process.stderr.write(`Checking ${flags.remote}${subPath ? ` (${subPath || '.'})` : ''}\n`)
+      }
+    } else {
+      target = resolve(positional[1] ?? '.')
     }
 
+    try {
+      const bundles = await findBundles(target)
+      if (bundles.length === 0) {
+        process.stderr.write(`${await explainNoBundle(target)}\n`)
+        return 2
+      }
+      return await runDoctor(bundles, flags)
+    } finally {
+      if (remote) await remote.cleanup()
+    }
+  }
+
+/**
+ * Report on already-discovered bundles. Shared by the local and --remote paths
+ * so both produce identical output and the same exit code.
+ *
+ * @param {Array<{dir: string, manifest: object}>} bundles - bundles to check.
+ * @param {Record<string, unknown>} flags - parsed CLI flags.
+ * @returns {Promise<number>} process exit code.
+ */
+async function runDoctor(bundles, flags) {
     if (flags.fix) {
       const fixes = []
       for (const bundle of bundles) {
@@ -448,7 +501,8 @@ export async function main(argv) {
       process.stdout.write(`${results.map((r) => formatReport(r)).join('\n\n')}\n`)
     }
     return results.every((r) => r.ok) ? 0 : 1
-  }
+}
+
 
   process.stderr.write(`error: unknown command "${command}"\n\n${HELP}`)
   return 2

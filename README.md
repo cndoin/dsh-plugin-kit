@@ -78,7 +78,7 @@ subcommand and flags work in all of them.
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.20.0
+github:cndoin/dsh-service-check#v0.21.0
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
@@ -180,6 +180,35 @@ Bad_Bundle
 | --- | --- |
 | `--json` | Machine-readable report, for CI and editors. |
 | `--quiet` | Print nothing; rely on the exit code. |
+| `--remote <url>` | Check a repository without cloning it first. |
+
+### `dsh-service-check doctor --remote <url>`
+
+Checks a repository you have not cloned. A catalogue lists plugins by URL; this answers
+"is that entry actually installable?" with one command:
+
+```
+$ dsh-service-check doctor --remote https://github.com/buhuikongpan/dsh-pluginmanager
+
+Checking https://github.com/buhuikongpan/dsh-pluginmanager
+dsh-pluginmanager
+  ⚠ service/inject-missing  ctx.tools is used but not listed in inject
+
+  1 warning, 1 info
+```
+
+A `/tree/<ref>/<path>` URL checks only that subdirectory, which is what you want for a
+monorepo package:
+
+```
+$ dsh-service-check doctor --remote https://github.com/zhiyuanvision-lang/InkMap/tree/main/packages/harness
+```
+
+It shallow-clones into a temporary directory and removes it afterwards, including when the
+clone fails. What it will not do: `--fix` needs to edit files, and edits to a throwaway
+clone would be discarded, so the two flags are refused together. The URL is checked before
+it reaches `git`, so a path or an option such as `--upload-pack=…` is rejected rather than
+passed through, and a subpath cannot resolve outside the clone.
 
 ### `dsh-service-check templates`
 
