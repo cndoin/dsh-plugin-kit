@@ -41,7 +41,6 @@
         "async register",
         "inspectCompositions",
         "async list",
-        "",
         "async resolve",
         "async mount",
         "composeFrom",
@@ -49,7 +48,10 @@
         "serviceFor<K extends string & keyof Context>",
         "async recompose",
         "async acquireScope",
-        "compositionInventory"
+        "compositionInventory",
+        "readDocument",
+        "remoteExportList",
+        "select"
       ]
     },
     {
@@ -134,9 +136,9 @@
       "key": "claudeCodeMods",
       "description": "The bridge service: loaded mods, their hooks, and the harness listeners that raise their events.",
       "methods": [
-        "",
         "pressBand",
-        "async add"
+        "async add",
+        "watchBand"
       ]
     },
     {
@@ -270,8 +272,8 @@
         "cancelSignIn",
         "signOut",
         "hasRunningAccountTasks",
-        "",
-        "watch"
+        "watch",
+        "watchState"
       ]
     },
     {
@@ -300,7 +302,9 @@
       "key": "directoryPickerController",
       "description": "Host service backing the generated `ctx.remote.directoryPicker` namespace.",
       "methods": [
-        ""
+        "createDirectory",
+        "list",
+        "pick"
       ]
     },
     {
@@ -315,12 +319,12 @@
       "description": "Host service owning upload storage and receipts keyed by each receiving Agent's exact Session.",
       "methods": [
         "registerAgentResolver",
-        "",
         "async uploadStream",
         "async uploadImageStream",
         "resolve",
         "bindPrompt",
-        "retirePrompt"
+        "retirePrompt",
+        "upload"
       ]
     },
     {
@@ -359,7 +363,6 @@
       "key": "forgePanel",
       "description": "Serves the forge panel.",
       "methods": [
-        "",
         "worktreeCleanup",
         "branches",
         "diffBases",
@@ -431,10 +434,16 @@
       "key": "goals",
       "description": "Goal service (`ctx.goals`) backed exclusively by the owning session log.",
       "methods": [
-        "",
         "disarm",
         "create",
-        "block"
+        "block",
+        "clear",
+        "complete",
+        "edit",
+        "get",
+        "pause",
+        "remoteExportCreate",
+        "resume"
       ]
     },
     {
@@ -473,7 +482,9 @@
       "key": "jobController",
       "description": "Host service backing the generated `ctx.remote.job` namespace.",
       "methods": [
-        ""
+        "follow",
+        "kill",
+        "list"
       ]
     },
     {
@@ -496,7 +507,20 @@
       "key": "liveshareShares",
       "description": "Owner-only Remote surface over the share-management operations.",
       "methods": [
-        ""
+        "addSessions",
+        "audit",
+        "capabilities",
+        "create",
+        "identity",
+        "list",
+        "reconnect",
+        "relay",
+        "setCapabilities",
+        "setRelay",
+        "stop",
+        "testPublish",
+        "testRelay",
+        "updatePermissions"
       ]
     },
     {
@@ -509,7 +533,6 @@
         "listConfigurableProviders",
         "registerModelDiscovery",
         "async discoverModels",
-        "",
         "providerRetryPolicy",
         "imageRequestPricing",
         "imageRequestTarget",
@@ -518,7 +541,8 @@
         "async resolveModelInfo",
         "async resolveCallConfig",
         "async prepareCall",
-        "stream"
+        "stream",
+        "remoteDiscoverModels"
       ]
     },
     {
@@ -535,9 +559,9 @@
       "methods": [
         "list",
         "register",
-        "",
         "restart",
-        "async probe"
+        "async probe",
+        "probeFromClient"
       ]
     },
     {
@@ -551,7 +575,9 @@
       "key": "messageFeedback",
       "description": "Session-log service; cold operations never construct a Session or Agent.",
       "methods": [
-        ""
+        "delete",
+        "list",
+        "put"
       ]
     },
     {
@@ -565,7 +591,7 @@
         "async convertTo",
         "async recalculate",
         "render",
-        ""
+        "getGeneration"
       ]
     },
     {
@@ -580,12 +606,13 @@
       "key": "permissionPresets",
       "description": "Owns the deployment's configured permission presets, the fixed Auto integration hook, and their write path.",
       "methods": [
-        "",
         "registerAuto",
         "current",
         "resolve",
         "optionOf",
-        "set"
+        "set",
+        "catalog",
+        "setPreset"
       ]
     },
     {
@@ -647,7 +674,6 @@
       "description": "Authenticated event intake; disabled instances do not inspect identity or accept new events.",
       "methods": [
         "enabled",
-        "",
         "report"
       ]
     },
@@ -687,8 +713,7 @@
         "invalidate",
         "decide",
         "allows",
-        "snapshotFor",
-        ""
+        "snapshotFor"
       ]
     },
     {
@@ -714,11 +739,19 @@
       "key": "schedule",
       "description": "Shared management service; reads and management writes never activate a Session, and only delivery creates or resumes one.",
       "methods": [
-        "",
         "async create",
         "async list",
         "async history",
-        "async edit"
+        "async edit",
+        "catalog",
+        "deleteInactive",
+        "deliveryLimits",
+        "remoteCreate",
+        "remoteEdit",
+        "remoteExportCreate",
+        "remoteExportEdit",
+        "remoteExportList",
+        "remoteList"
       ]
     },
     {
@@ -726,20 +759,38 @@
       "description": "Host service backing the generated `ctx.remote.session` namespace.",
       "methods": [
         "resolveAgent",
-        "",
         "initializeDefaultModel",
         "canOpenWorkspacePath",
         "workspaceDesktop",
         "events",
         "state",
-        "wait"
+        "wait",
+        "attachment",
+        "cancel",
+        "create",
+        "follow",
+        "fork",
+        "list",
+        "modelCatalog",
+        "observeEvent",
+        "observeProjections",
+        "observeState",
+        "openWorkspacePath",
+        "page",
+        "projections",
+        "prompt",
+        "rename",
+        "search",
+        "selectModel",
+        "updateQueue",
+        "workspacePathApplications"
       ]
     },
     {
       "key": "sessionFeedback",
       "description": "Host Remote through which a product surface records a Session-level remark.",
       "methods": [
-        ""
+        "record"
       ]
     },
     {
@@ -823,8 +874,8 @@
       "description": "Exact-read consumer that prepares immutable cross-session message context.",
       "methods": [
         "async listCandidates",
-        "",
-        "async prepare"
+        "async prepare",
+        "remoteExportCandidates"
       ]
     },
     {
@@ -925,7 +976,6 @@
       "description": "Speech calls never activate or submit to an Agent.",
       "methods": [
         "catalog",
-        "",
         "configure",
         "prepare",
         "cancelPreparation",
@@ -1001,9 +1051,11 @@
         "interrupt",
         "async drainDescendants",
         "listDescendants",
-        "",
         "registerProvider",
-        "getProvider"
+        "getProvider",
+        "list",
+        "remoteExportCandidates",
+        "remoteExportCreate"
       ]
     },
     {
@@ -1042,9 +1094,10 @@
         "async openForAgent",
         "readScreen",
         "inspectActivity",
-        "",
         "rename",
-        "close"
+        "close",
+        "attach",
+        "retain"
       ]
     },
     {
@@ -1148,7 +1201,6 @@
       "description": "`ctx.userQuestions`: validation plus the scoped answerer waterfall.",
       "methods": [
         "answer",
-        "",
         "async askTimed",
         "async ask"
       ]
@@ -1225,7 +1277,16 @@
       "key": "workspaceController",
       "description": "Host service backing the generated `ctx.remote.workspace` namespace.",
       "methods": [
-        ""
+        "archiveSession",
+        "create",
+        "delete",
+        "initializeDefault",
+        "insertBefore",
+        "insertSessionBefore",
+        "pinSession",
+        "rename",
+        "unarchiveSession",
+        "unpinSession"
       ]
     },
     {
@@ -1237,7 +1298,7 @@
         "stat",
         "list",
         "search",
-        ""
+        "changes"
       ]
     },
     {
@@ -1266,5 +1327,18 @@
         "async cleanupOf"
       ]
     }
-  ]
+  ],
+  "recoveredFrom": {
+    "source": "deepseek-ai/deepseek-harness, @Remote decorators in packages/**/src/*.ts",
+    "note": "The initial capture recorded one empty-string method per affected service. These names were parsed from the decorated source; nothing was inferred from method names in this catalog.",
+    "servicesRepaired": 21,
+    "methodsAdded": 87,
+    "stillUnknown": [
+      "forgePanel",
+      "productAnalytics",
+      "remoteAccess",
+      "speechController",
+      "userQuestions"
+    ]
+  }
 }
