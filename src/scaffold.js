@@ -110,11 +110,11 @@ export function apply(ctx, config) {
     ctx.tools.register({
       name: '${id.replace(/[^a-z0-9]+/gi, '_')}',
       description: 'Returns a greeting. Replace this with the real capability.',
-      parameters: {
-        type: 'object',
-        properties: { who: { type: 'string', description: 'Who to greet.' } },
-        additionalProperties: false,
-      },
+      // A property map, not a JSON Schema document: the Host reads each key as
+      // one property and a property marks itself with \`required: true\`. Passing
+      // \`{ type: 'object', properties } \` throws
+      // "parameters.type must be a value schema object".
+      parameters: { who: { type: 'string', description: 'Who to greet.' } },
       async execute(args) {
         const who = args?.who ?? 'world'
         // Return the canonical value declared by output.schema — not content.
@@ -123,13 +123,12 @@ export function apply(ctx, config) {
       },
       // Mandatory. ctx.tools.register() validates this before anything else:
       //   throw new TypeError('tool "<name>" must declare output { schema, render, presentationMeta? }')
-      // (packages/core/tools/src/entries.ts, assertToolDefinition)
+      // Unlike parameters, output.schema IS a JSON Schema document.
       output: {
         schema: {
           type: 'object',
-          properties: { text: { type: 'string' } },
-          required: ['text'],
           additionalProperties: false,
+          properties: { text: { type: 'string', required: true } },
         },
         render: (args, value) => [{ type: 'text', text: value.text }],
       },

@@ -11,7 +11,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { checkServices, inspectToolRegistrations, loadCatalog, resolveEntryModule } from './services.js'
+import { checkServices, inspectParameterShape, inspectToolRegistrations, loadCatalog, resolveEntryModule } from './services.js'
 import { detectDshVersion, compareCatalog } from './version.js'
 
 export const SEVERITY = { error: 'error', warn: 'warn', info: 'info' }
@@ -596,6 +596,23 @@ export async function checkBundle(dir, io) {
               'ctx.tools.register() is called without an output declaration',
               'The Host throws at load: "must declare output { schema, render, presentationMeta? }". ' +
                 'execute() returns the canonical value; output.render projects it to content.',
+            ),
+          )
+        }
+
+        // `parameters` is a property map, not a JSON Schema document:
+        //   parameters: { path: { type: 'string', required: true } }
+        // A document throws at load:
+        //   JsonSchemaError: parameters.type must be a value schema object
+        const params = inspectParameterShape(source)
+        if (params.looksLikeTool && params.documentParameters) {
+          diagnostics.push(
+            diagnostic(
+              SEVERITY.error,
+              'tool/parameters-shape',
+              'parameters is written as a JSON Schema document, which the Host rejects',
+              'parameters maps property name to value schema: { name: { type, required?, description } }. ' +
+                'A top-level type/properties throws "parameters.type must be a value schema object".',
             ),
           )
         }
