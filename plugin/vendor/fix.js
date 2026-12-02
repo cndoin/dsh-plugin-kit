@@ -11,7 +11,7 @@
  * and so a second run has nothing left to do.
  */
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -103,7 +103,13 @@ export async function applyFixes(dir, manifest, diagnostics) {
   }
 
   if (manifestTouched) {
-    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+    // Write beside the target and rename, so an interrupted write cannot leave a
+    // truncated package.json. The manifest is the one file whose corruption makes
+    // a bundle unloadable, and `--fix` is the command most likely to be run
+    // against a working tree someone cares about.
+    const temp = `${manifestPath}.dsh-service-check.tmp`
+    await writeFile(temp, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+    await rename(temp, manifestPath)
   }
 
   // --- locale -------------------------------------------------------------
