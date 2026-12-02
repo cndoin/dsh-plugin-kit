@@ -215,25 +215,145 @@ test('the scaffolded bundle passes the Host schema validator', async () => {
   }
 })
 
-test('every scaffolded kind passes both host and client checks', async () => {
+/**
+ * Where scripts/host-check.mjs looks for the Host's tools package.
+ *
+ * Deliberately mirrors that script rather than inventing a second rule, so the skip
+ * below agrees with the checker about what "installed" means.
+ */
+function hostToolsEntry() {
+  const profileModules =
+    process.env.DSH_PROFILE_NODE_MODULES ??
+    join(process.env.USERPROFILE ?? process.env.HOME ?? '', '.dsh', 'profiles', 'node_modules')
+  return join(profileModules, '@deepseek-ai', 'dsh-tools', 'lib', 'index.js')
+}
+
+test('host-check distinguishes a missing prerequisite from a bundle defect', async () => {
+  // The skip below is only honest if exit 2 really means "cannot run here". This
+  // pins that contract against a bundle that is provably fine: if host-check ever
+  // returned 2 for a bad bundle, the skip would swallow the defect.
+  //
+  // It needs no DSH install, so it holds on a clean runner too.
+  const dir = mkdtempSync(join(tmpdir(), 'dsc-prereq-'))
+  try {
+    const target = join(dir, 'good-tool')
+    await scaffold(target, { kind: 'tool', id: 'good-tool' })
+    const emptyModules = join(dir, 'empty-node-modules')
+    mkdirSync(emptyModules, { recursive: true })
+
+    const result = spawnSync(process.execPath, [join(root, 'scripts', 'host-check.mjs'), target], {
+      encoding: 'utf8',
+      env: { ...process.env, DSH_PROFILE_NODE_MODULES: emptyModules },
+    })
+    assert.equal(
+      result.status,
+      2,
+      `a missing @deepseek-ai/dsh-tools must be exit 2 (cannot run), not a verdict on the bundle:\n${result.stdout}${result.stderr}`,
+    )
+    assert.match(
+      result.stderr,
+      /cannot find @deepseek-ai\/dsh-tools/,
+      'exit 2 must name the missing package so the cause is not guessed',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('host-check still reports a bundle defect as exit 1, which is never skipped', async () => {
+  // Requirement: tolerating "cannot run here" must not tolerate "the bundle is
+  // wrong". A stand-in tools package gets host-check past the prerequisite check
+  // so its own structural assertions run; the validator it borrows here is a stub,
+  // so this proves the exit code propagates, not DSH's schema rules — those are
+  // covered by 'every scaffolded kind passes ...' against the real Host.
+  const dir = mkdtempSync(join(tmpdir(), 'dsc-defect-'))
+  try {
+    const target = join(dir, 'broken-tool')
+    await scaffold(target, { kind: 'tool', id: 'broken-tool' })
+    // Register a definition with no execute(): a defect host-check reports itself.
+    writeFileSync(
+      join(target, 'index.js'),
+      `export const inject = ['tools']
+export function apply(ctx) {
+  ctx.tools.register({
+    name: 'broken_tool',
+    description: 'registers without execute',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    output: { schema: { type: 'object', properties: {} }, render: () => [] },
+  })
+}
+`,
+    )
+
+    const stubModules = join(dir, 'stub-node-modules')
+    const stubLib = join(stubModules, '@deepseek-ai', 'dsh-tools', 'lib')
+    mkdirSync(stubLib, { recursive: true })
+    writeFileSync(
+      join(stubModules, '@deepseek-ai', 'dsh-tools', 'package.json'),
+      JSON.stringify({ name: '@deepseek-ai/dsh-tools', type: 'module', version: '0.0.0' }),
+    )
+    writeFileSync(
+      join(stubLib, 'index.js'),
+      'export function assertSupportedJsonSchema() {}\n',
+    )
+
+    const result = spawnSync(process.execPath, [join(root, 'scripts', 'host-check.mjs'), target], {
+      encoding: 'utf8',
+      env: { ...process.env, DSH_PROFILE_NODE_MODULES: stubModules },
+    })
+    assert.equal(
+      result.status,
+      1,
+      `a bundle defect must stay a failure:\n${result.stdout}${result.stderr}`,
+    )
+    assert.match(result.stdout, /no execute/, 'the defect must be named')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('every scaffolded kind passes both host and client checks', async (t) => {
   // host-check and client-check are the two things a bundle must satisfy to load,
   // and neither was exercised against the generator that ships with this package.
   // A kind could regress and every test here would still pass.
+  //
+  // client-check needs nothing but node, so it runs everywhere and is never
+  // skipped. host-check borrows the Host's own schema validator, which exists only
+  // in an installed profile; on a clean runner it exits 2 before reading the
+  // bundle. That is this machine's gap to declare, not the bundle's defect to
+  // carry, so it skips and the exit-2 contract above keeps the skip narrow.
   const dir = mkdtempSync(join(tmpdir(), 'dsc-kinds-'))
   try {
+    const targets = []
     for (const kind of ['host', 'tool', 'ui']) {
       const target = join(dir, `${kind}-demo`)
       await scaffold(target, { kind, id: `${kind}-demo` })
+      targets.push({ kind, target })
+    }
 
-      const host = spawnSync(process.execPath, [join(root, 'scripts', 'host-check.mjs'), target], {
-        encoding: 'utf8',
-      })
-      assert.equal(host.status, 0, `${kind}: host-check\n${host.stdout}${host.stderr}`)
-
+    // Client half first, for every kind, so a skip below cannot cost this coverage.
+    for (const { kind, target } of targets) {
       const client = spawnSync(process.execPath, [join(root, 'scripts', 'client-check.mjs'), target], {
         encoding: 'utf8',
       })
       assert.equal(client.status, 0, `${kind}: client-check\n${client.stdout}${client.stderr}`)
+    }
+
+    if (!existsSync(hostToolsEntry())) {
+      t.skip('no @deepseek-ai/dsh-tools installed; host-check cannot run the Host validator here')
+      return
+    }
+
+    for (const { kind, target } of targets) {
+      const host = spawnSync(process.execPath, [join(root, 'scripts', 'host-check.mjs'), target], {
+        encoding: 'utf8',
+      })
+      assert.notEqual(
+        host.status,
+        2,
+        `${kind}: host-check could not run even though ${hostToolsEntry()} exists — the two disagree on where to look:\n${host.stdout}${host.stderr}`,
+      )
+      assert.equal(host.status, 0, `${kind}: host-check\n${host.stdout}${host.stderr}`)
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })
