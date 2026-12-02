@@ -97,6 +97,23 @@ function toolSource(id) {
 
 export const inject = ['tools']
 
+/**
+ * Compile the tool definition with the Host's own helper.
+ *
+ * \`ctx.tools.register()\` stores \`parameters\` verbatim and the registry projects
+ * that value to the model as the tool's parameter schema, so the property map
+ * below would reach the model as \`{"who":{"type":"string"}}\` instead of a JSON
+ * Schema. \`defineTool\` performs the compilation. It is a peer dependency, so the
+ * profile that installs this plugin provides it.
+ */
+let def = (options) => options
+try {
+  const tools = await import('@deepseek-ai/dsh-tools')
+  if (typeof tools.defineTool === 'function') def = tools.defineTool
+} catch {
+  // Loaded outside a profile; the registry still accepts the raw definition.
+}
+
 export const Config = {
   type: 'object',
   properties: {
@@ -107,7 +124,7 @@ export const Config = {
 
 export function apply(ctx, config) {
   ctx.effect(() =>
-    ctx.tools.register({
+    ctx.tools.register(def({
       name: '${id.replace(/[^a-z0-9]+/gi, '_')}',
       description: 'Returns a greeting. Replace this with the real capability.',
       // A property map, not a JSON Schema document: the Host reads each key as
@@ -132,7 +149,7 @@ export function apply(ctx, config) {
         },
         render: (args, value) => [{ type: 'text', text: value.text }],
       },
-    }),
+    })),
   )
 }
 `

@@ -175,7 +175,7 @@ export function extractServiceCalls(source) {
  * @returns {{declaresOutput: boolean, looksLikeTool: boolean}} what was found.
  */
 export function inspectToolRegistrations(source) {
-  const registrations = [...source.matchAll(/ctx\.tools\.register\s*\(\s*\{/g)]
+  const registrations = [...source.matchAll(/ctx\.tools\.register\s*\(\s*(?:[\w$]+\(\s*)?\{/g)]
   if (registrations.length === 0) return { looksLikeTool: false, declaresOutput: true }
   let allDeclare = true
   for (const match of registrations) {
@@ -222,7 +222,7 @@ export function inspectToolRegistrations(source) {
  * @returns {{looksLikeTool: boolean, documentParameters: boolean}} what was found.
  */
 export function inspectParameterShape(source) {
-  const registrations = [...source.matchAll(/ctx\.tools\.register\s*\(\s*\{/g)]
+  const registrations = [...source.matchAll(/ctx\.tools\.register\s*\(\s*(?:[\w$]+\(\s*)?\{/g)]
   if (registrations.length === 0) return { looksLikeTool: false, documentParameters: false }
   let documentParameters = false
   for (const match of registrations) {

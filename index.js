@@ -16,6 +16,7 @@ import { checkBundle, findBundles, explainNoBundle, SEVERITY } from './src/docto
 import { parseYaml } from './src/yaml.js'
 import { loadCatalog, suggestServices, sketchFor } from './src/services.js'
 import { detectDshVersion, compareCatalog } from './src/version.js'
+import { createToolCompiler } from './src/define-tool.js'
 
 export const name = 'dsh-service-check'
 
@@ -48,13 +49,18 @@ const OUTPUT = {
 }
 
 export async function apply(ctx) {
+  // Resolve the Host's tool-definition compiler once. `register()` on its own
+  // stores `parameters` verbatim, which is a property map rather than the JSON
+  // Schema the model is shown; defineTool performs that compilation.
+  const def = await createToolCompiler()
+
   // loadCatalog is async: it reads the captured JSON once and caches the result.
   // Awaiting it here means a missing or malformed catalog fails at activation
   // rather than inside the first tool call, which is where a plugin author would
   // otherwise have to go looking for it.
   const catalog = await loadCatalog()
 
-  ctx.tools.register({
+  ctx.tools.register(def({
     name: 'dsh_plugin_check',
     description:
       'Check a DeepSeek Harness plugin bundle: manifest shape, cordis.patch.yml, locale and icon metadata, ' +
@@ -91,9 +97,10 @@ export async function apply(ctx) {
       return text(lines.join('\n'))
     },
   
-    output: OUTPUT,})
+    output: OUTPUT,
+    }))
 
-  ctx.tools.register({
+  ctx.tools.register(def({
     name: 'dsh_service_lookup',
     description: 'Look up DeepSeek Harness Host Services and their method names in the captured catalog.',
     parameters: {
@@ -117,9 +124,10 @@ export async function apply(ctx) {
       return text(lines.join('\n'))
     },
   
-    output: OUTPUT,})
+    output: OUTPUT,
+    }))
 
-  ctx.tools.register({
+  ctx.tools.register(def({
     name: 'dsh_inject_suggest',
     description:
       'Given a draft plugin manifest, suggest which Host Services it probably uses and sketch the ' +
@@ -144,9 +152,10 @@ export async function apply(ctx) {
       }
       return text(lines.join('\n'))    },
   
-    output: OUTPUT,})
+    output: OUTPUT,
+    }))
 
-  ctx.tools.register({
+  ctx.tools.register(def({
     name: 'dsh_catalog_status',
     description: 'Report the Service catalog this bundle carries and whether the running Host matches it.',
     parameters: {},
@@ -163,5 +172,6 @@ export async function apply(ctx) {
       )
     },
   
-    output: OUTPUT,})
+    output: OUTPUT,
+    }))
 }

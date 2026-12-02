@@ -21,6 +21,29 @@ import { detectDshVersion, compareCatalog } from './vendor/version.js'
 
 export const inject = ['tools']
 
+/**
+ * The Host's tool-definition compiler, resolved once at module load.
+ *
+ * `ctx.tools.register()` alone stores `parameters` verbatim, and the registry then
+ * projects that value to the model as the tool's parameter schema. `defineTool`
+ * is what compiles the property map into a JSON Schema:
+ *
+ *   defineTool({ parameters: { path: { type: 'string', required: true } } })
+ *     -> { type: 'object', properties: { path: {...} }, required: ['path'] }
+ *
+ * @deepseek-ai/dsh-tools is a peer dependency, so the profile that installs this
+ * plugin provides it. `apply` below is synchronous and a Cordis plugin body must
+ * stay so; the import is therefore resolved when this module loads.
+ */
+let def = (options) => options
+try {
+  const tools = await import('@deepseek-ai/dsh-tools')
+  if (typeof tools.defineTool === 'function') def = tools.defineTool
+} catch {
+  // Loaded outside a profile (this repository's own tests). The registry still
+  // accepts the raw definition; only the model-facing projection differs.
+}
+
 export const Config = {
   type: 'object',
   properties: {
@@ -75,7 +98,7 @@ export function apply(ctx, config) {
   const maxBundles = config?.maxBundles ?? 20
 
   ctx.effect(() =>
-    ctx.tools.register({
+    ctx.tools.register(def({
       name: 'dsh_plugin_check',
       description:
         'Validate DeepSeek Harness plugin bundles: manifest fields, Cordis patch, plugin rows, client half, ' +
@@ -112,11 +135,11 @@ export function apply(ctx, config) {
         return text(`${head}\n\n${results.map(formatReport).join('\n\n')}`)
       },
       output: OUTPUT,
-    }),
+    }),)
   )
 
   ctx.effect(() =>
-    ctx.tools.register({
+    ctx.tools.register(def({
       name: 'dsh_service_lookup',
       description:
         'Look up Host Services in the catalog captured from a running DeepSeek Harness, with their recorded ' +
@@ -152,11 +175,11 @@ export function apply(ctx, config) {
         return text(`${header}\n\n${body}${tail}`)
       },
       output: OUTPUT,
-    }),
+    }),)
   )
 
   ctx.effect(() =>
-    ctx.tools.register({
+    ctx.tools.register(def({
       name: 'dsh_inject_suggest',
       description:
         'Suggest which Host Services a package probably needs, from its name and description, and sketch the ' +
@@ -179,11 +202,11 @@ export function apply(ctx, config) {
         )
       },
       output: OUTPUT,
-    }),
+    }),)
   )
 
   ctx.effect(() =>
-    ctx.tools.register({
+    ctx.tools.register(def({
       name: 'dsh_catalog_status',
       description:
         'Report which DSH release the Host Service catalog was captured from, which release is installed, and ' +
@@ -202,7 +225,7 @@ export function apply(ctx, config) {
         )
       },
       output: OUTPUT,
-    }),
+    }),)
   )
 }
 
