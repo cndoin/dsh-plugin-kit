@@ -179,3 +179,42 @@ test('export * from counts', () => {
 test('a module exporting neither apply nor a default still fails', () => {
   assert.equal(exportsApplyForTest('export const inject = []\nexport const name = "x"\n'), false)
 })
+
+test('a client entry that is misspelled is an error, not build output', async () => {
+  // This was a real hole: every absent client file was reported as info
+  // ("build output"), so a typo in exports["./client"] passed silently.
+  const dir = await fixture(
+    {
+      ...base,
+      exports: { '.': './index.js', './client': './client-mispelled.js' },
+      dsh: { bundle: { patch: './cordis.patch.yml' }, client: { platform: 'web' } },
+    },
+    { ...entry, ...patch },
+  )
+  try {
+    const report = await checkBundle(dir, { parseYaml })
+    assert.ok(rules(report).includes('client/file'), `expected client/file, got ${rules(report)}`)
+    assert.equal(report.ok, false)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a client entry under a build directory stays info', async () => {
+  const dir = await fixture(
+    {
+      ...base,
+      exports: { '.': './index.js', './client': './dist/client.js' },
+      dsh: { bundle: { patch: './cordis.patch.yml' }, client: { platform: 'web' } },
+    },
+    { ...entry, ...patch },
+  )
+  try {
+    const report = await checkBundle(dir, { parseYaml })
+    assert.ok(rules(report).includes('client/file-built'), `expected client/file-built, got ${rules(report)}`)
+    assert.ok(!rules(report).includes('client/file'))
+    assert.equal(report.ok, true)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
