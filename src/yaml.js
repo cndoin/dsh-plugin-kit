@@ -73,6 +73,22 @@ function parseScalar(raw, line) {
   if (/^[\[{]/.test(text)) return parseFlow(text, line)
   if (/^-?\d+$/.test(text)) return Number.parseInt(text, 10)
   if (/^-?\d*\.\d+$/.test(text)) return Number.parseFloat(text)
+  if (/^!!js\b/.test(text)) {
+    // `!!js` is part of the DSH patch language, not an error:
+    //
+    //   "a top-level YAML array of loader patch entries (...; `!!js` expressions allowed)"
+    //   (deepseek-ai/deepseek-harness, packages/boot/app-boot/src/profile.ts)
+    //
+    // It wraps a JavaScript expression the Loader evaluates at compose time. This
+    // parser does not evaluate JavaScript, so the value is represented by the
+    // expression source and marked, rather than thrown on or silently replaced.
+    const source = text.replace(/^!!js\s*/, '').trim()
+    const unquoted =
+      (source.startsWith('"') && source.endsWith('"')) || (source.startsWith("'") && source.endsWith("'"))
+        ? source.slice(1, -1)
+        : source
+    return { __js: unquoted }
+  }
   if (text.startsWith('!!')) {
     throw new YamlError(
       `tags such as "${text.split(/\s/)[0]}" are not supported by this parser`,
