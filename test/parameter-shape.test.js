@@ -172,3 +172,28 @@ test('a required property is lifted into the schema-wide array', async () => {
   assert.equal(compiled.properties.a.type, 'string')
   assert.equal(compiled.properties.a.required, undefined, 'required must not survive on the property')
 })
+
+test('required: false is rejected, because the key only lifts a name', async () => {
+  // Measured against the Host: omitting `required` is how an optional property is
+  // written; `required: false` throws. This compiler accepted it until a bug report
+  // for an unrelated plugin was checked against the real Host.
+  //
+  //   required omitted   ok    {"type":"object","properties":{...}}
+  //   required: false    FAIL  parameters.page.required must be true when present
+  //   required: true     ok    {..., "required":["page"]}
+  const { createToolCompiler } = await import('../src/define-tool.js')
+  const def = await createToolCompiler()
+  const output = { schema: { type: 'object', additionalProperties: true }, render: () => [] }
+  const build = (parameters) => def({ name: 'x', parameters, output, execute: async () => ({}) })
+
+  assert.deepEqual(build({ page: { type: 'integer' } }).parameters, {
+    type: 'object',
+    properties: { page: { type: 'integer' } },
+  })
+  assert.deepEqual(build({ page: { type: 'integer', required: true } }).parameters, {
+    type: 'object',
+    properties: { page: { type: 'integer' } },
+    required: ['page'],
+  })
+  assert.throws(() => build({ page: { type: 'integer', required: false } }), /required must be true/)
+})

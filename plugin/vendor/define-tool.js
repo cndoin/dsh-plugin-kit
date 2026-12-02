@@ -75,6 +75,14 @@ function compileValueSchema(spec, path) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
     throw new TypeError(`${path} must be a value schema object`)
   }
+  // `required` is per-property in this DSL, and the only legal value is `true`.
+  // The key exists solely to lift the name into the enclosing schema-wide
+  // `required` array, so `false` states nothing and the Host refuses it:
+  //   JsonSchemaError: parameters.page.required must be true when present
+  // Omitting the key is how an optional property is written.
+  if (spec.required !== undefined && spec.required !== true) {
+    throw new TypeError(`${path}.required must be true when present; omit it for an optional parameter`)
+  }
   const { required: _required, ...rest } = spec
   if (rest.type === undefined) {
     if (rest.oneOf !== undefined) return compileOneOf(rest, path)
