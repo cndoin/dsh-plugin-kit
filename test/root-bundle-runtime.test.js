@@ -14,10 +14,20 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
  * it passed while three of the four tools were broken at runtime: findBundles,
  * checkBundle, explainNoBundle and detectDshVersion are all async, and
  * findBundles returns objects rather than path strings.
+ *
+ * The harness now also checks the registration contract, because the tools used
+ * to omit it: ctx.tools.register() throws before anything else when `output` is
+ * absent (dsh-tools lib/index.js:2881), so a tool that merely "works" when its
+ * execute() is called directly can still fail to load on a Host.
  */
 async function mount() {
   const tools = []
   await apply({ tools: { register: (tool) => tools.push(tool) } })
+  for (const tool of tools) {
+    assert.ok(tool.output, `${tool.name} must declare output`)
+    assert.equal(typeof tool.output.render, 'function', `${tool.name} needs output.render`)
+    assert.ok(tool.output.schema, `${tool.name} needs output.schema`)
+  }
   return tools
 }
 
@@ -25,8 +35,12 @@ const call = async (name, args = {}) => {
   const tools = await mount()
   const tool = tools.find((t) => t.name === name)
   assert.ok(tool, `${name} was not registered`)
-  const result = await tool.execute(args)
-  return result.content[0].text
+  const value = await tool.execute(args)
+  // execute() returns the canonical value; render projects it, exactly as the
+  // executor does. Asserting on the raw return value would test the wrong thing.
+  const blocks = tool.output.render(args, value)
+  assert.ok(Array.isArray(blocks) && blocks[0]?.type === 'text', `${name} render must produce text content`)
+  return blocks[0].text
 }
 
 test('the bundle mounts and registers exactly four tools', async () => {
