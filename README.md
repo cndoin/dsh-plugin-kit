@@ -78,7 +78,7 @@ subcommand and flags work in all of them.
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.26.0
+github:cndoin/dsh-service-check#v0.27.0
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
@@ -225,6 +225,19 @@ definition the module builds at runtime. Nothing static can see that.
 
 It needs a profile to borrow `@deepseek-ai/dsh-tools` from; set
 `DSH_PROFILE_NODE_MODULES` if yours is not in the default place.
+
+A bundle that declares `./client` has a second half, which is not an ES module — it
+calls `window.__ModuleLoader__.load({ id, factory })`. That is checked separately:
+
+```sh
+npm run client-check -- ../my-plugin
+```
+
+It supplies the globals the file expects, runs the factory, and calls `apply()`
+against a recording `ctx.slots`. It reports the module id it registers under, the
+`inject` list, and the slot names `apply()` touches. It does not render anything,
+so it cannot tell you the decoration looks right — only that the file parses,
+registers, and hands back an `apply` that runs.
 
 ### Auditing a list of repositories
 
