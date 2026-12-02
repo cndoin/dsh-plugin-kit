@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { scaffold } from '../src/scaffold.js'
 
 /**
  * The package as a user receives it.
@@ -128,6 +129,37 @@ test('the installed bundle declares what a profile needs', () => {
     assert.ok(manifest.exports['./icon'], 'exports["./icon"] is read by Plugin Manager')
     assert.ok(existsSync(join(target, manifest.exports['./icon'])), 'the icon file must ship')
     assert.ok(existsSync(join(target, 'locale', 'en.json')), 'the locale file must ship')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a scaffolded tool plugin registers a valid JSON Schema', async () => {
+  // The generated plugin used to import defineTool inside a try/catch and fall back
+  // to the identity function. A plugin cannot resolve @deepseek-ai/dsh-tools from
+  // its own directory (ERR_MODULE_NOT_FOUND), so the fallback always ran and
+  // register() received {"who":{"type":"string"}} — a property map where the
+  // request builder expects a schema document. The bundle loaded, and the model got
+  // a tool with no parameter schema.
+  const dir = mkdtempSync(join(tmpdir(), 'dsc-scaffold-'))
+  try {
+    const target = join(dir, 'demo-tool')
+    await scaffold(target, { kind: 'tool', id: 'demo-tool' })
+    const module = await import(pathToFileURL(join(target, 'index.js')).href)
+
+    const registered = []
+    const ctx = {
+      tools: { register: (definition) => { registered.push(definition); return () => {} } },
+      effect: (fn) => fn(),
+    }
+    module.apply(ctx, { greeting: 'hi' })
+
+    assert.equal(registered.length, 1, 'apply() must register exactly one tool')
+    const definition = registered[0]
+    assert.equal(definition.parameters.type, 'object', 'register() needs a schema document')
+    assert.ok(definition.parameters.properties, 'the parameters must carry properties')
+    assert.equal(typeof definition.output.render, 'function', 'output.render is mandatory')
+    assert.ok(definition.output.schema, 'output.schema is a JSON Schema document')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -98,20 +98,20 @@ function toolSource(id) {
 export const inject = ['tools']
 
 /**
- * Compile the tool definition with the Host's own helper.
+ * Build the tool definition passed to \`ctx.tools.register()\`.
  *
- * \`ctx.tools.register()\` stores \`parameters\` verbatim and the registry projects
- * that value to the model as the tool's parameter schema, so the property map
- * below would reach the model as \`{"who":{"type":"string"}}\` instead of a JSON
- * Schema. \`defineTool\` performs the compilation. It is a peer dependency, so the
- * profile that installs this plugin provides it.
+ * \`register()\` does not compile anything: it stores \`parameters\` and the request
+ * builder forwards that value as the tool's \`input_schema\`. So \`parameters\` here
+ * must already be a JSON Schema document, not the property map \`defineTool\`
+ * takes. Writing it out keeps this bundle loadable without resolving
+ * \`@deepseek-ai/dsh-tools\`, which a plugin cannot do from its own directory.
+ *
+ * If you would rather use the property-map DSL, import \`defineTool\` from
+ * \`@deepseek-ai/dsh-tools\` and pass the map to that instead — but the import must
+ * resolve in the profile that loads you, so keep it out of the hot path here.
  */
-let def = (options) => options
-try {
-  const tools = await import('@deepseek-ai/dsh-tools')
-  if (typeof tools.defineTool === 'function') def = tools.defineTool
-} catch {
-  // Loaded outside a profile; the registry still accepts the raw definition.
+function defineTool(definition) {
+  return definition
 }
 
 export const Config = {
@@ -124,14 +124,18 @@ export const Config = {
 
 export function apply(ctx, config) {
   ctx.effect(() =>
-    ctx.tools.register(def({
+    ctx.tools.register(defineTool({
       name: '${id.replace(/[^a-z0-9]+/gi, '_')}',
       description: 'Returns a greeting. Replace this with the real capability.',
-      // A property map, not a JSON Schema document: the Host reads each key as
-      // one property and a property marks itself with \`required: true\`. Passing
-      // \`{ type: 'object', properties } \` throws
-      // "parameters.type must be a value schema object".
-      parameters: { who: { type: 'string', description: 'Who to greet.' } },
+      // A JSON Schema document, because ctx.tools.register() stores parameters
+      // as-is and the request builder forwards it as the tool input_schema.
+      // (defineTool is the other way round: it takes a property map and compiles
+      // it into this shape.)
+      parameters: {
+        type: 'object',
+        properties: { who: { type: 'string', description: 'Who to greet.' } },
+        additionalProperties: false,
+      },
       async execute(args) {
         const who = args?.who ?? 'world'
         // Return the canonical value declared by output.schema — not content.
