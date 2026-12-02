@@ -149,7 +149,13 @@ export function apply(ctx, config) {
         schema: {
           type: 'object',
           additionalProperties: false,
-          properties: { text: { type: 'string', required: true } },
+          // output.schema is a JSON Schema document, so required is the
+          // document-level array, not a per-property flag. Writing
+          // text: { type: 'string', required: true } is refused outright:
+          //   unsupported JSON schema: schema.properties.text.required is not
+          //   supported on type "string"
+          properties: { text: { type: 'string' } },
+          required: ['text'],
         },
         render: (args, value) => [{ type: 'text', text: value.text }],
       },

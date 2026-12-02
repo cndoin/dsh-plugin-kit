@@ -164,3 +164,50 @@ test('a scaffolded tool plugin registers a valid JSON Schema', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('the scaffolded bundle passes the Host schema validator', async () => {
+  // The previous round checked this by asserting on the object shape. That is not
+  // the same claim: an object can look right and still be refused by the Host's
+  // validator. This asks the validator.
+  const dir = mkdtempSync(join(tmpdir(), 'dsc-hostcheck-'))
+  try {
+    const target = join(dir, 'demo-tool')
+    await scaffold(target, { kind: 'tool', id: 'demo-tool' })
+    const module = await import(pathToFileURL(join(target, 'index.js')).href)
+
+    const captured = []
+    module.apply(
+      {
+        tools: { register: (definition) => { captured.push(definition); return () => {} } },
+        effect: (fn) => fn(),
+      },
+      { greeting: 'hi' },
+    )
+
+    const profileModules = join(
+      process.env.USERPROFILE ?? process.env.HOME ?? '',
+      '.dsh',
+      'profiles',
+      'node_modules',
+    )
+    const toolsEntry = join(profileModules, '@deepseek-ai', 'dsh-tools', 'lib', 'index.js')
+    if (!existsSync(toolsEntry)) {
+      // No Host installed here; the shape assertions below still run.
+      assert.equal(captured[0].parameters.type, 'object')
+      return
+    }
+    const host = await import(pathToFileURL(toolsEntry).href)
+    for (const definition of captured) {
+      // output.schema was written with `text: { type: 'string', required: true }`,
+      // which the Host refuses: "required is not supported on type string".
+      host.assertSupportedJsonSchema(definition.output.schema)
+      // parameters reaches the request builder as input_schema, so it must be a
+      // document, not the property map defineTool takes.
+      host.assertSupportedJsonSchema(definition.parameters)
+      assert.equal(definition.parameters.type, 'object')
+      assert.ok(definition.parameters.properties, 'the tool would take no arguments')
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

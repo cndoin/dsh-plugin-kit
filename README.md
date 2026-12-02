@@ -78,7 +78,7 @@ subcommand and flags work in all of them.
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.25.1
+github:cndoin/dsh-service-check#v0.26.0
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
@@ -207,6 +207,24 @@ clone fails. What it will not do: `--fix` needs to edit files, and edits to a th
 clone would be discarded, so the two flags are refused together. The URL is checked before
 it reaches `git`, so a path or an option such as `--upload-pack=…` is rejected rather than
 passed through, and a subpath cannot resolve outside the clone.
+
+### Checking a bundle the way the Host does
+
+`doctor` reads a bundle statically. `scripts/host-check.mjs` runs it: import the
+module, call `apply()`, capture what `ctx.tools.register()` receives, and validate
+each definition against the Host's own schema validator.
+
+```sh
+npm run host-check -- ../my-plugin
+```
+
+The difference is not academic. `doctor` passed a scaffolded bundle whose tool
+registered a property map where the request builder needs a schema document — the
+manifest, patch and locale were all correct, and the defect was inside the
+definition the module builds at runtime. Nothing static can see that.
+
+It needs a profile to borrow `@deepseek-ai/dsh-tools` from; set
+`DSH_PROFILE_NODE_MODULES` if yours is not in the default place.
 
 ### Auditing a list of repositories
 
