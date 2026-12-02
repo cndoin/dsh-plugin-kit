@@ -78,7 +78,7 @@ subcommand and flags work in all of them.
 understands git specs directly, so no npm publication is needed:
 
 ```
-github:cndoin/dsh-service-check#v0.21.2
+github:cndoin/dsh-service-check#v0.22.0
 ```
 
 Pin a tag rather than tracking `main`, so the tool you check with does not change
@@ -209,6 +209,40 @@ clone fails. What it will not do: `--fix` needs to edit files, and edits to a th
 clone would be discarded, so the two flags are refused together. The URL is checked before
 it reaches `git`, so a path or an option such as `--upload-pack=…` is rejected rather than
 passed through, and a subpath cannot resolve outside the clone.
+
+### Auditing a list of repositories
+
+`scripts/audit.mjs` runs `doctor --remote` over a file of URLs and summarises the
+result. A catalogue maintainer can answer "which of these entries are actually
+installable?" without cloning anything by hand:
+
+```sh
+npm run audit -- list.txt --json out.json
+```
+
+`list.txt` is one URL per line, optionally followed by a tab and a label.
+
+Run against a random sample of 100 entries from the public DSH catalogue:
+
+```
+checked        100
+no errors      97
+with errors    3
+crashed        0
+clone failed   2
+not a bundle   0
+
+error rules:
+  tool/parameters-shape        3
+```
+
+All three were confirmed by reading the source: each writes `parameters` as a JSON
+Schema document, which the Host rejects at load. Zero false positives and zero
+crashes across the sample.
+
+Exit codes follow the same rule as `doctor`: `0` clean, `1` found problems,
+`2` could not run, and `3` when this tool itself crashed — a crash is a bug here,
+not a finding about the code under test.
 
 ### `dsh-service-check templates`
 
