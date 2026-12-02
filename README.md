@@ -60,6 +60,20 @@ surface as a package name where a title belongs — both cheap to check and anno
 
 ## Install
 
+**As a DSH plugin** — from the Plugin Manager, or with any spec pnpm accepts. The installer
+understands git specs directly, so no npm publication is needed:
+
+```
+github:cndoin/dsh-service-check#v0.15.5
+```
+
+Verified by installing it that way: the installed tree contains `index.js`, `cordis.patch.yml`,
+`icon.svg` and `locale/en.json`, and `import('dsh-service-check')` resolves to `apply, inject, name`.
+(Note the bare specifier — the `exports` map does not expose `/index.js` as a subpath, so
+`dsh-service-check/index.js` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`.)
+
+**As a CLI** — clone it; there is nothing to build:
+
 ```sh
 git clone https://github.com/cndoin/dsh-service-check
 cd dsh-service-check
@@ -72,9 +86,10 @@ To call it as `dsh-service-check` anywhere, link it once:
 cd dsh-service-check && npm link     # provides the dsh-service-check and dsc commands
 ```
 
-**One caveat up front:** this is not on npm, so `npx dsh-service-check` will not work — the name is
-free on the registry but unclaimed. The reason is in [Notes](#notes), along with the rest of this
-project's corrections; none of it affects using the tool.
+**One caveat up front:** this is not published to npm, so `npx dsh-service-check` will not work —
+the name is free on the registry but unclaimed. Use one of the two forms above. The reason is in
+[Notes](#notes), along with the rest of this project's corrections; none of it affects using the
+tool.
 
 Zero dependencies, so `npm install` is a no-op; there is nothing to build.
 
