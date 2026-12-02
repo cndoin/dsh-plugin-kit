@@ -10,7 +10,7 @@
 
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { basename, dirname, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { checkServices, loadCatalog, resolveEntryModule } from './services.js'
 import { detectDshVersion, compareCatalog } from './version.js'
 
@@ -292,6 +292,18 @@ export async function checkBundle(dir, io) {
             'Declare "exports" or "main" in package.json.',
           ),
         )
+      } else if (target.built) {
+        // The entry is a build output, so this checkout has nothing to read.
+        // Not a problem, but say so: it explains why the Service checks below
+        // are silent, instead of leaving that as an unexplained gap.
+        diagnostics.push(
+          diagnostic(
+            SEVERITY.info,
+            'row/entry-built',
+            `row "${id}" resolves to ${relative(dir, target.path).split(sep).join('/')}, which is not in this checkout`,
+            'The entry is built output — run the package build to check Service usage.',
+          ),
+        )
       } else if (!target.esm) {
         diagnostics.push(diagnostic(SEVERITY.error, 'row/entry-esm', `${target.path} does not export apply() or a default class`))
       }
@@ -409,9 +421,9 @@ export async function checkBundle(dir, io) {
 
   // --- Service usage against the bundled catalog -------------------------
   const entry = resolveEntryModule(dir, manifest)
-  if (entry) {
+  if (entry && !entry.built) {
     try {
-      const source = await readFile(entry, 'utf8')
+      const source = await readFile(entry.path, 'utf8')
       let catalog = null
       try {
         catalog = await loadCatalog()
@@ -490,7 +502,14 @@ async function resolveEntry(dir, manifest, packageName) {
     const esm = /export\s+(async\s+)?function\s+apply\b/.test(source) || /export\s+default\s+(class\s+)?\w+/.test(source)
     return { path: join(dir, 'index.js'), esm }
   }
-  return null
+  // The manifest names an entry, but nothing is checked in at that path. For a
+  // TypeScript package that builds to `lib/` this is the normal state of the
+  // repository: the file exists in the published package only. That is not the
+  // same as declaring no entry, and must not be an error.
+  const runtime = candidates.filter((c) => !/\.d\.[cm]?ts$/i.test(c))
+  const chosen = runtime[0] ?? candidates[0]
+  if (chosen === undefined) return null
+  return { path: join(dir, chosen), built: true, esm: true }
 }
 
 export { basename, dirname }

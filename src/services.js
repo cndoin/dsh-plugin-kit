@@ -216,9 +216,23 @@ export function checkServices(source, catalog) {
 /**
  * Locate the entry module a bundle row points at.
  *
+ * Three outcomes, which the caller must keep apart:
+ *
+ *   - a file: the entry is there
+ *   - null: the manifest declares no entry at all — a real defect
+ *   - `built: true` with a path: the manifest declares an entry, but the file is
+ *     a build output absent from the checkout
+ *
+ * The third case used to be reported as the second. A TypeScript plugin that
+ * builds to `lib/` and gitignores it is correct: `lib/index.js` exists in the
+ * published package and never in the repository. Reporting that as "no entry
+ * module resolves" is a hard error on healthy code, which is exactly the class
+ * of false positive this project exists to avoid.
+ *
  * @param {string} dir Package directory.
  * @param {object} manifest Parsed package.json.
- * @returns {string|null} Absolute path, or null when nothing resolves.
+ * @returns {{path: string, built?: boolean}|null} The entry, or null when the
+ *   manifest declares none.
  */
 export function resolveEntryModule(dir, manifest) {
   const candidates = []
@@ -234,10 +248,19 @@ export function resolveEntryModule(dir, manifest) {
   if (typeof manifest?.main === 'string') candidates.push(manifest.main)
   for (const candidate of candidates) {
     const file = join(dir, candidate)
-    if (existsSync(file)) return file
+    if (existsSync(file)) return { path: file }
   }
   const fallback = join(dir, 'index.js')
-  return existsSync(fallback) ? fallback : null
+  if (existsSync(fallback)) return { path: fallback }
+  // Nothing on disk. If the manifest names an entry that looks like build
+  // output, that is a different situation from declaring none, and the caller
+  // says so instead of failing the plugin. Prefer a runtime path over a type
+  // declaration: `{ types: "./lib/types/index.d.ts", default: "./lib/index.js" }`
+  // lists the .d.ts first, and reporting that as "the entry" is misleading.
+  const runtime = candidates.filter((c) => !/\.d\.[cm]?ts$/i.test(c))
+  const chosen = runtime[0] ?? candidates[0]
+  if (chosen === undefined) return null
+  return { path: join(dir, chosen), built: true }
 }
 
 export const __testing = { INJECT_RE, CTX_USE_RE, CTX_CALL_RE, CONTEXT_BUILTINS, propertyAccess }
