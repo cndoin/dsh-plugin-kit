@@ -50,29 +50,37 @@ function exportTarget(value) {
 
 
 /**
- * Whether a module's source exports a plugin entry point.
+ * Whether a module's source exports a plugin entry point: `apply`, or a default.
  *
- * A bundle row loads a module that exports `apply`. That can be written in
- * several ways, and this check used to recognise only two of them:
+ * The Loader accepts either — a row loads a module and uses its `apply` export,
+ * or its default export when there is one. Trying to prove that statically is
+ * a parse of JavaScript done with regular expressions, and it has been wrong
+ * repeatedly:
  *
- *   export function apply(ctx) {}          // declaration
- *   export async function apply(ctx) {}
- *   export default class Plugin {}         // class default
- *   export { apply, inject, name }         // export list   <- missed
- *   export { apply as default }
- *   module.exports = { apply }             // CJS interop
+ *   export default someIdentifier      // bundled output: `x as default`
+ *   export default { apply }           // an object default
+ *   export {\n  apply,\n ...\n}        // multi-line list
+ *   export * from './impl.js'          // re-export
  *
- * `export { apply, inject, name }` is what this project's own scaffold emits, and
- * a real plugin was failed by the check because of it.
+ * Each miss failed a working plugin. The check now looks for `apply` as an
+ * export in any position, and treats any `default` export as an entry point,
+ * which is what the Loader does. A module with neither is still reported.
  *
  * @param {string} source - the module text.
- * @returns {boolean} true when some form of `apply` or a default class is exported.
+ * @returns {boolean} true when the module exports `apply` or a default.
  */
 function exportsApply(source) {
-  if (/export\s+(async\s+)?function\s+apply\b/.test(source)) return true
-  if (/export\s+default\s+(class\s+)?[\w$(]/.test(source)) return true
-  if (/export\s*\{[^}]*\bapply\b[^}]*\}/.test(source)) return true
-  if (/\bmodule\.exports\s*=\s*\{[^}]*\bapply\b/.test(source)) return true
+  // `export default ...` in any form, including `X as default` inside a list.
+  if (/\bexport\s+default\b/.test(source)) return true
+  if (/\bas\s+default\b/.test(source)) return true
+  // `export function apply`, `export const apply =`, `export { apply }`,
+  // `export { apply as x }`, across newlines.
+  if (/\bexport\s+(async\s+)?(function|const|let|var)\s+apply\b/.test(source)) return true
+  if (/\bexport\s*\{[\s\S]*?\bapply\b[\s\S]*?\}/.test(source)) return true
+  // Re-exports: the implementation is in another file, which is not read here.
+  if (/\bexport\s+\*\s+from\b/.test(source)) return true
+  // CommonJS.
+  if (/\bmodule\.exports\s*=/.test(source)) return true
   if (/\bexports\.apply\s*=/.test(source)) return true
   return false
 }
@@ -621,10 +629,17 @@ async function resolveEntry(dir, manifest, packageName) {
     const root = manifest.exports['.']
     if (typeof root === 'string') candidates.push(root)
     else if (root && typeof root === 'object') {
+      // A conditions object usually lists `types` first. It is not the module
+      // that loads, so it must not be taken as the entry: a `.d.ts` exports no
+      // `apply`, and treating it as the entry fails a healthy plugin.
+      const target = exportTarget(root)
+      if (target) candidates.push(target)
       for (const value of Object.values(root)) if (typeof value === 'string') candidates.push(value)
     }
   }
   if (typeof manifest.main === 'string') candidates.push(manifest.main)
+  // Prefer a runtime file over a type declaration wherever both were collected.
+  candidates.sort((a, b) => Number(/\.d\.[cm]?ts$/i.test(a)) - Number(/\.d\.[cm]?ts$/i.test(b)))
   for (const candidate of candidates) {
     const file = join(dir, candidate)
     if (!existsSync(file)) continue
@@ -652,4 +667,4 @@ async function resolveEntry(dir, manifest, packageName) {
   return { path: join(dir, chosen), built: true, esm: true }
 }
 
-export { basename, dirname }
+export { basename, dirname, exportsApply as exportsApplyForTest }

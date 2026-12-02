@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { checkBundle } from '../src/doctor.js'
+import { checkBundle, exportsApplyForTest } from '../src/doctor.js'
 import { parseYaml } from '../src/yaml.js'
 
 /**
@@ -152,4 +152,30 @@ test('a relative row name that points at nothing is an error', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('a multi-line export list counts', () => {
+  // Bundled output writes the list across lines:
+  //   export {
+  //     CostMeter,
+  //     index_default as default
+  //   }
+  const source = 'const apply = () => {}\nexport {\n  apply,\n  other\n};\n'
+  assert.ok(exportsApplyForTest(source), 'a multi-line export list is still an export list')
+})
+
+test('export default an identifier counts', () => {
+  assert.ok(exportsApplyForTest('const plugin = {}\nexport default plugin\n'))
+})
+
+test('X as default inside a list counts', () => {
+  assert.ok(exportsApplyForTest('const index_default = {}\nexport { index_default as default }\n'))
+})
+
+test('export * from counts', () => {
+  assert.ok(exportsApplyForTest("export * from './impl.js'\n"))
+})
+
+test('a module exporting neither apply nor a default still fails', () => {
+  assert.equal(exportsApplyForTest('export const inject = []\nexport const name = "x"\n'), false)
 })
